@@ -13,6 +13,7 @@ export function Toolbar() {
   const snapToGrid = useStore((s) => s.snapToGrid);
   const patternDrawerOpen = useStore((s) => s.patternDrawerOpen);
   const storageWarning = useStore((s) => s.storageWarning);
+  const patterns = useStore((s) => s.patterns);
 
   const updateDesignName = useStore((s) => s.updateDesignName);
   const createDesign = useStore((s) => s.createDesign);
@@ -22,6 +23,8 @@ export function Toolbar() {
   const setPatternDrawerOpen = useStore((s) => s.setPatternDrawerOpen);
   const setStorageWarning = useStore((s) => s.setStorageWarning);
   const importDesign = useStore((s) => s.importDesign);
+  const instantiatePattern = useStore((s) => s.instantiatePattern);
+  const arrangeAsPipeline = useStore((s) => s.arrangeAsPipeline);
 
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState('');
@@ -53,6 +56,20 @@ export function Toolbar() {
     } catch (e) {
       console.error('PNG export failed', e);
     }
+  };
+
+  const handleInsertStandardCsp = () => {
+    const pattern = patterns.find((p) => p.id === 'R-CSP-1');
+    if (!pattern) return;
+    const viewport = rf.getViewport();
+    const vpWidth = window.innerWidth - 180 - 240;
+    const vpHeight = window.innerHeight - 48;
+    const centerX = (-viewport.x + vpWidth / 2) / viewport.zoom;
+    const centerY = (-viewport.y + vpHeight / 2) / viewport.zoom;
+    instantiatePattern(pattern, centerX, centerY);
+    // Pattern already ships pre-arranged; re-run arrange so it lands tidy even if
+    // the pattern's raw layout drifts, and so the same button always yields a clean CSP.
+    arrangeAsPipeline();
   };
 
   const handleJsonExport = () => {
@@ -182,6 +199,12 @@ export function Toolbar() {
         <button style={btnStyle()} onClick={() => setPatternDrawerOpen(!patternDrawerOpen)}>
           📚 Patterns
         </button>
+        <button style={btnStyle()} onClick={handleInsertStandardCsp} title="Instantiate the standard 5-phase recruiting CSP, pre-arranged">
+          🧩 Insert Standard CSP
+        </button>
+        <button style={btnStyle()} onClick={arrangeAsPipeline} title="Re-tidy phase lanes and their states into a left-to-right pipeline">
+          📐 Arrange as Pipeline
+        </button>
         <button
           style={btnStyle(snapToGrid)}
           onClick={() => setSnapToGrid(!snapToGrid)}
@@ -208,7 +231,7 @@ export function Toolbar() {
         <button style={btnStyle()} onClick={handleJsonExport}>Export JSON</button>
         <button style={btnStyle()} onClick={() => fileInputRef.current?.click()}>Import JSON</button>
         <button
-          style={{ ...btnStyle(), background: '#1e3a5f', color: '#7dd3fc', borderColor: '#0891b2', fontWeight: 700 }}
+          style={{ ...btnStyle(), background: '#1e3a5f', color: '#7dd3fc', border: '1px solid #0891b2', fontWeight: 700 }}
           onClick={() => setShowSpec(true)}
         >
           Generate Spec

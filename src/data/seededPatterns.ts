@@ -338,4 +338,180 @@ export const SEEDED_PATTERNS: Pattern[] = [
       wires: [],
     },
   },
+  {
+    id: 'R-CSP-1',
+    name: 'Standard 5-Phase Pipeline',
+    description: 'The canonical ORC candidate selection process — New, Screening, Interview and Selection, Offer, HR',
+    tags: ['recruiting', 'csp', 'starter'],
+    whenToUse: 'The starting point for any hiring flow; the default Oracle process',
+    gotchas: [
+      'Offer & HR are mandatory phases and their states are fixed',
+      'You can only move forward across phases — non-mandatory phases can be bypassed',
+      'Scope a CSP by org/location/job family rather than building one giant process',
+    ],
+    design: {
+      nodes: [
+        // Phases (0-4)
+        { kind: 'PhaseGroup', category: 'group', label: 'New', fields: {}, x: 0, y: 0, groupType: 'phase', width: 260, height: 220, recruiting: { phaseOrder: 0 } },
+        { kind: 'PhaseGroup', category: 'group', label: 'Screening', fields: {}, x: 300, y: 0, groupType: 'phase', width: 260, height: 270, recruiting: { phaseOrder: 1 } },
+        { kind: 'PhaseGroup', category: 'group', label: 'Interview and Selection', fields: {}, x: 600, y: 0, groupType: 'phase', width: 260, height: 270, recruiting: { phaseOrder: 2 } },
+        { kind: 'PhaseGroup', category: 'group', label: 'Offer', fields: {}, x: 900, y: 0, groupType: 'phase', width: 260, height: 380, recruiting: { phaseOrder: 3, mandatory: true } },
+        { kind: 'PhaseGroup', category: 'group', label: 'HR', fields: {}, x: 1200, y: 0, groupType: 'phase', width: 260, height: 270, recruiting: { phaseOrder: 4, mandatory: true } },
+        // New states (5-6), parentIdx: 0
+        { kind: 'To Be Reviewed', category: 'state', label: 'To Be Reviewed', fields: {}, x: 55, y: 40, parentIdx: 0, recruiting: { stateType: 'entry' } },
+        { kind: 'Selected for Screening', category: 'state', label: 'Selected for Screening', fields: {}, x: 55, y: 95, parentIdx: 0, recruiting: { stateType: 'selected' } },
+        // Screening states (7-9), parentIdx: 1
+        { kind: 'To Be Reviewed', category: 'state', label: 'To Be Reviewed', fields: {}, x: 55, y: 40, parentIdx: 1, recruiting: { stateType: 'entry' } },
+        { kind: 'Phone Screen Completed', category: 'state', label: 'Phone Screen Completed', fields: {}, x: 55, y: 95, parentIdx: 1, recruiting: { stateType: 'normal' } },
+        { kind: 'Selected for Interview', category: 'state', label: 'Selected for Interview', fields: {}, x: 55, y: 150, parentIdx: 1, recruiting: { stateType: 'selected' } },
+        // Interview and Selection states (10-12), parentIdx: 2
+        { kind: 'Interview Scheduled', category: 'state', label: 'Interview Scheduled', fields: {}, x: 55, y: 40, parentIdx: 2, recruiting: { stateType: 'entry' } },
+        { kind: 'Feedback Completed', category: 'state', label: 'Feedback Completed', fields: {}, x: 55, y: 95, parentIdx: 2, recruiting: { stateType: 'normal' } },
+        { kind: 'Selected for Offer', category: 'state', label: 'Selected for Offer', fields: {}, x: 55, y: 150, parentIdx: 2, recruiting: { stateType: 'selected' } },
+        // Offer states (13-17), parentIdx: 3
+        { kind: 'Draft', category: 'state', label: 'Draft', fields: {}, x: 55, y: 40, parentIdx: 3, recruiting: { stateType: 'entry' } },
+        { kind: 'Pending Approval', category: 'state', label: 'Pending Approval', fields: {}, x: 55, y: 95, parentIdx: 3, recruiting: { stateType: 'approval' } },
+        { kind: 'Approved', category: 'state', label: 'Approved', fields: {}, x: 55, y: 150, parentIdx: 3, recruiting: { stateType: 'normal' } },
+        { kind: 'Extended', category: 'state', label: 'Extended', fields: {}, x: 55, y: 205, parentIdx: 3, recruiting: { stateType: 'normal' } },
+        { kind: 'Accepted', category: 'state', label: 'Accepted', fields: {}, x: 55, y: 260, parentIdx: 3, recruiting: { stateType: 'selected' } },
+        // HR states (18-20), parentIdx: 4
+        { kind: 'To Be Processed', category: 'state', label: 'To Be Processed', fields: {}, x: 55, y: 40, parentIdx: 4, recruiting: { stateType: 'entry' } },
+        { kind: 'Processing', category: 'state', label: 'Processing', fields: {}, x: 55, y: 95, parentIdx: 4, recruiting: { stateType: 'normal' } },
+        { kind: 'Processed', category: 'state', label: 'Processed', fields: {}, x: 55, y: 150, parentIdx: 4, recruiting: { stateType: 'selected' } },
+      ],
+      wires: [
+        { fromIdx: 6, toIdx: 7, label: '', style: 'solid', intent: 'transition' },
+        { fromIdx: 9, toIdx: 10, label: '', style: 'solid', intent: 'transition' },
+        { fromIdx: 12, toIdx: 13, label: '', style: 'solid', intent: 'transition' },
+        { fromIdx: 17, toIdx: 18, label: '', style: 'solid', intent: 'transition' },
+      ],
+    },
+  },
+  {
+    id: 'R-CSP-2',
+    name: 'Offer + Background Check Integration',
+    description: 'The recruiting <-> integration bridge — an automated background check fired from the Offer phase, plus the onboarding handoff into HCM',
+    tags: ['recruiting', 'csp', 'bridge', 'background-check'],
+    whenToUse: 'Any hire that requires pre-hire screening; the canonical example of a state action firing an integration',
+    gotchas: [
+      'The vendor call is asynchronous — model the callback and the failure path (notify recruiter, hold the application) explicitly',
+      'Candidate PII in the payload must be encrypted/authorized — the security overlay should light up on the OIC -> HireRight hop until it is',
+      'Background-check result updates are events that can themselves fire actions',
+      'Never wire the state point-to-point to the vendor — always go through OIC',
+    ],
+    design: {
+      nodes: [
+        // Reuses R-CSP-1's Offer/HR phases (0-1) and representative states (2-9)
+        { kind: 'PhaseGroup', category: 'group', label: 'Offer', fields: {}, x: 0, y: 0, groupType: 'phase', width: 260, height: 380, recruiting: { phaseOrder: 3, mandatory: true } },
+        { kind: 'PhaseGroup', category: 'group', label: 'HR', fields: {}, x: 300, y: 0, groupType: 'phase', width: 260, height: 270, recruiting: { phaseOrder: 4, mandatory: true } },
+        { kind: 'Draft', category: 'state', label: 'Draft', fields: {}, x: 55, y: 40, parentIdx: 0, recruiting: { stateType: 'entry' } },
+        { kind: 'Pending Approval', category: 'state', label: 'Pending Approval', fields: {}, x: 55, y: 95, parentIdx: 0, recruiting: { stateType: 'approval' } },
+        { kind: 'Approved', category: 'state', label: 'Approved', fields: {}, x: 55, y: 150, parentIdx: 0, recruiting: { stateType: 'normal' } },
+        {
+          kind: 'Extended', category: 'state', label: 'Extended', fields: {}, x: 55, y: 205, parentIdx: 0,
+          recruiting: {
+            stateType: 'normal',
+            actions: [{ id: 'r-csp-2-a1', type: 'initiateBackgroundCheck', event: 'onEnter', condition: 'US only', targetIdx: 11 }],
+          },
+        },
+        {
+          kind: 'Accepted', category: 'state', label: 'Accepted', fields: {}, x: 55, y: 260, parentIdx: 0,
+          recruiting: {
+            stateType: 'selected',
+            actions: [
+              { id: 'r-csp-2-a2', type: 'moveToHR', event: 'onEnter' },
+              { id: 'r-csp-2-a3', type: 'addPendingWorker', event: 'onEnter', targetIdx: 12 },
+            ],
+          },
+        },
+        { kind: 'To Be Processed', category: 'state', label: 'To Be Processed', fields: {}, x: 55, y: 40, parentIdx: 1, recruiting: { stateType: 'entry' } },
+        { kind: 'Processing', category: 'state', label: 'Processing', fields: {}, x: 55, y: 95, parentIdx: 1, recruiting: { stateType: 'normal' } },
+        { kind: 'Processed', category: 'state', label: 'Processed', fields: {}, x: 55, y: 150, parentIdx: 1, recruiting: { stateType: 'selected' } },
+        // New integration nodes (10-13)
+        { kind: 'BackgroundCheckVendor', category: 'system', label: 'HireRight', fields: {}, x: 700, y: 40, security: { auth: 'APIKey' } },
+        { kind: 'OICIntegration', category: 'capability', label: 'OIC Integration', fields: {}, x: 700, y: 220, security: { auth: 'OAuth2-ClientCreds' } },
+        { kind: 'OracleFusionHCM', category: 'system', label: 'Oracle Fusion / HCM', fields: {}, x: 1000, y: 220 },
+        { kind: 'PendingWorker', category: 'system', label: 'Pending Worker', fields: {}, x: 1000, y: 40 },
+      ],
+      wires: [
+        { fromIdx: 6, toIdx: 7, label: '', style: 'solid', intent: 'transition' },
+        // Trigger wires — the bridge itself (PRD groups all four under intent:'trigger')
+        { fromIdx: 5, toIdx: 11, label: 'initiate check', style: 'dashed', intent: 'trigger' },
+        { fromIdx: 11, toIdx: 10, label: 'candidate PII', style: 'dashed', intent: 'trigger', security: {} },
+        { fromIdx: 10, toIdx: 11, label: 'async result', style: 'dashed', intent: 'trigger' },
+        { fromIdx: 6, toIdx: 12, label: 'add pending worker', style: 'dashed', intent: 'trigger' },
+      ],
+    },
+  },
+  {
+    id: 'R-CSP-3',
+    name: 'Assessment-Gated Screening',
+    description: 'Screening entry requests a partner assessment; the result gates advancement to interview',
+    tags: ['recruiting', 'csp', 'bridge', 'assessment'],
+    whenToUse: 'Roles that require a test/assessment before interview',
+    gotchas: [
+      'Assessment results arrive asynchronously as events',
+      'The conditional move needs a fast-formula condition',
+      "Don't gate the whole pipeline on a slow vendor — set a timeout/escalation",
+    ],
+    design: {
+      nodes: [
+        { kind: 'PhaseGroup', category: 'group', label: 'Screening', fields: {}, x: 0, y: 0, groupType: 'phase', width: 260, height: 250, recruiting: { phaseOrder: 1 } },
+        {
+          kind: 'To Be Reviewed', category: 'state', label: 'To Be Reviewed', fields: {}, x: 55, y: 40, parentIdx: 0,
+          recruiting: {
+            stateType: 'entry',
+            actions: [{ id: 'r-csp-3-a1', type: 'requestAssessment', event: 'onEnter', targetIdx: 4 }],
+          },
+        },
+        { kind: 'Selected for Interview', category: 'state', label: 'Selected for Interview', fields: {}, x: 55, y: 95, parentIdx: 0, recruiting: { stateType: 'selected' } },
+        { kind: 'Rejected by Employer', category: 'state', label: 'Rejected by Employer', fields: {}, x: 55, y: 150, parentIdx: 0, recruiting: { stateType: 'terminalRejected' } },
+        // REST/OIC capability the assessment request goes through (0-3 are Screening; 4-5 below are new)
+        { kind: 'OICIntegration', category: 'capability', label: 'OIC Integration', fields: {}, x: 400, y: 40, security: { auth: 'OAuth2-ClientCreds' } },
+        { kind: 'AssessmentVendor', category: 'system', label: 'Assessment Vendor', fields: {}, x: 700, y: 40 },
+      ],
+      wires: [
+        // Trigger wire is the action-bearing hop only — the vendor call downstream of
+        // OIC is a normal dataflow wire, per the PRD ("don't wire the state point-to-point").
+        { fromIdx: 1, toIdx: 4, label: 'request assessment', style: 'dashed', intent: 'trigger' },
+        { fromIdx: 4, toIdx: 5, label: 'assessment request', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 1, toIdx: 2, label: 'if assessment score >= threshold', style: 'solid', intent: 'transition' },
+        { fromIdx: 1, toIdx: 3, label: 'if assessment score < threshold', style: 'solid', intent: 'transition' },
+      ],
+    },
+  },
+  {
+    id: 'R-CSP-4',
+    name: 'Onboarding Handoff',
+    description: 'The recruiting-to-HR/onboarding boundary — HR phase entry creates a Pending Worker and kicks off an Onboarding Journey',
+    tags: ['recruiting', 'csp', 'bridge', 'onboarding'],
+    whenToUse: 'The recruiting-to-HR/onboarding boundary — where most implementations actually break',
+    gotchas: [
+      'External vs. internal candidate paths differ',
+      'Pending-worker creation vs. full hire are different HCM operations',
+      'Keep the person record keys consistent across ORC and HCM',
+    ],
+    design: {
+      nodes: [
+        { kind: 'PhaseGroup', category: 'group', label: 'HR', fields: {}, x: 0, y: 0, groupType: 'phase', width: 260, height: 220, recruiting: { phaseOrder: 4, mandatory: true } },
+        {
+          kind: 'To Be Processed', category: 'state', label: 'To Be Processed', fields: {}, x: 55, y: 40, parentIdx: 0,
+          recruiting: {
+            stateType: 'entry',
+            actions: [{ id: 'r-csp-4-a1', type: 'addPendingWorker', event: 'onEnter', targetIdx: 4 }],
+          },
+        },
+        { kind: 'Processing', category: 'state', label: 'Processing', fields: {}, x: 55, y: 95, parentIdx: 0, recruiting: { stateType: 'normal' } },
+        { kind: 'Processed', category: 'state', label: 'Processed', fields: {}, x: 55, y: 150, parentIdx: 0, recruiting: { stateType: 'selected' } },
+        { kind: 'OracleFusionHCM', category: 'system', label: 'Oracle Fusion / HCM', fields: {}, x: 500, y: 20 },
+        { kind: 'PendingWorker', category: 'system', label: 'Pending Worker', fields: {}, x: 800, y: 20 },
+        { kind: 'OnboardingJourneys', category: 'system', label: 'Onboarding Journeys', fields: {}, x: 500, y: 160 },
+      ],
+      wires: [
+        { fromIdx: 1, toIdx: 4, label: 'add pending worker', style: 'dashed', intent: 'trigger' },
+        { fromIdx: 4, toIdx: 5, label: 'creates', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 1, toIdx: 6, label: 'trigger onboarding journey', style: 'dashed', intent: 'trigger' },
+      ],
+    },
+  },
 ];

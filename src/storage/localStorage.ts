@@ -1,7 +1,7 @@
 import type { Design, Pattern, Settings } from '../types';
 import { SEEDED_PATTERNS } from '../data/seededPatterns';
 
-const SCHEMA_VERSION = '3';
+const SCHEMA_VERSION = '4';
 const WARN_THRESHOLD_BYTES = 4 * 1024 * 1024; // 4 MB
 
 const KEYS = {
@@ -80,6 +80,8 @@ export function initStorage(): {
   }
   // v3 (E3 grouping): additive only — new OrcNode fields (parentId, width, height,
   // groupType) are optional and default to absent, which behaves exactly like v2.
+  // v4 (recruiting R1-R4): additive only — new OrcNode.recruiting, Design.mode fields
+  // are optional and default to absent, which behaves exactly like v3.
   localStorage.setItem(KEYS.schemaVersion, SCHEMA_VERSION);
 
   // Seed patterns on first run

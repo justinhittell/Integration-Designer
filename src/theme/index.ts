@@ -27,6 +27,7 @@ export interface EdgeTokens {
   stroke: string;
   strokeSelected: string;
   strokeCleartext: string;
+  strokeTrigger: string;
   labelBg: string;
   labelText: string;
   labelBorder: string;
@@ -96,6 +97,7 @@ const DARK_GROUPS: GroupTokenSet = {
   vcn: { fill: 'transparent', stroke: '#f59e0b', borderStyle: 'dashed', borderWidth: 2, cornerRadius: 8, labelAlign: 'left' },
   subnet: { fill: 'transparent', stroke: '#f59e0b', borderStyle: 'dashed', borderWidth: 1, cornerRadius: 8, labelAlign: 'left' },
   userGroup: { fill: '#1e293b', stroke: '#334155', borderStyle: 'solid', borderWidth: 1, cornerRadius: 8, labelAlign: 'center' },
+  phase: { fill: '#1a2942', stroke: '#3b5580', borderStyle: 'solid', borderWidth: 1, cornerRadius: 6, labelAlign: 'center' },
 };
 
 // Redwood group tokens (Appendix A.4 logical / A.5 physical grouping boxes).
@@ -111,6 +113,7 @@ const REDWOOD_GROUPS: GroupTokenSet = {
   vcn: { fill: 'transparent', stroke: REDWOOD.sienna, borderStyle: 'dashed', borderWidth: 2, cornerRadius: 8, labelAlign: 'left' },
   subnet: { fill: 'transparent', stroke: REDWOOD.sienna, borderStyle: 'dashed', borderWidth: 1, cornerRadius: 8, labelAlign: 'left' },
   userGroup: { fill: REDWOOD.neutral1, stroke: REDWOOD.neutral3, borderStyle: 'solid', borderWidth: 1, cornerRadius: 8, labelAlign: 'center' },
+  phase: { fill: REDWOOD.neutral1, stroke: REDWOOD.neutral3, borderStyle: 'solid', borderWidth: 1, cornerRadius: 6, labelAlign: 'center' },
 };
 
 const DARK: Theme = {
@@ -146,6 +149,7 @@ const DARK: Theme = {
     stroke: '#94a3b8',
     strokeSelected: '#f59e0b',
     strokeCleartext: '#ef4444',
+    strokeTrigger: '#38bdf8',
     labelBg: '#1e293b',
     labelText: '#cbd5e1',
     labelBorder: '#334155',
@@ -201,6 +205,7 @@ const REDWOOD_THEME: Theme = {
     stroke: REDWOOD.bark,
     strokeSelected: REDWOOD.sienna,
     strokeCleartext: REDWOOD.oRed,
+    strokeTrigger: REDWOOD.ocean,
     labelBg: REDWOOD.air,
     labelText: REDWOOD.bark,
     labelBorder: REDWOOD.neutral3,

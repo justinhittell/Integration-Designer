@@ -86,7 +86,12 @@ function buildSpec(
     }
 
     const intent = wire.intent ?? (wire.style === 'dashed' ? 'userInteraction' : 'dataflow');
-    lines.push(`- **Intent:** ${intent === 'userInteraction' ? 'User Interaction (dashed)' : 'Dataflow (solid)'}`);
+    const intentLabel =
+      intent === 'userInteraction' ? 'User Interaction (dashed)' :
+      intent === 'trigger' ? 'Trigger (dashed)' :
+      intent === 'transition' ? 'Transition (solid)' :
+      'Dataflow (solid)';
+    lines.push(`- **Intent:** ${intentLabel}`);
     if (wire.label) lines.push(`- **Data:** ${wire.label}`);
 
     const mechIsOIC = src.kind === 'OICIntegration' || tgt.kind === 'OICIntegration';

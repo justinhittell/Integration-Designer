@@ -8,6 +8,8 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: OrcNode }
   const settings = useStore((s) => s.settings);
   const theme = getTheme(settings.theme);
   const g = theme.group[data.groupType ?? 'other'];
+  const isMandatoryPhase = data.groupType === 'phase' && data.recruiting?.mandatory === true;
+  const mandatoryAccent = theme.name === 'redwood' ? '#AE562C' /* Sienna */ : '#f59e0b';
 
   return (
     <>
@@ -29,6 +31,22 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: OrcNode }
           position: 'relative',
         }}
       >
+        {isMandatoryPhase && (
+          <div
+            title="Mandatory phase — cannot be removed"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: 4,
+              height: '100%',
+              background: mandatoryAccent,
+              borderTopLeftRadius: g.cornerRadius,
+              borderBottomLeftRadius: g.cornerRadius,
+              pointerEvents: 'none',
+            }}
+          />
+        )}
         <div
           style={{
             position: 'absolute',

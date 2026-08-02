@@ -1,9 +1,21 @@
 import { useStore } from '../../store';
-import type { AuthMethod, Transport, Encryption, KeyDirection, WireIntent } from '../../types';
+import type { AuthMethod, Transport, Encryption, KeyDirection, WireIntent, RecruitingMeta, RecruitingAction, RecruitingActionType, OrcNode } from '../../types';
 
 const AUTH_OPTIONS: AuthMethod[] = ['OAuth2-ClientCreds', 'OAuth2-3legged', 'JWT-UserAssertion', 'SAML', 'Basic', 'APIKey', 'None'];
 const TRANSPORT_OPTIONS: Transport[] = ['SFTP-SSH', 'HTTPS', 'internal'];
 const ENCRYPTION_OPTIONS: Encryption[] = ['PGP', 'none'];
+const STATE_TYPE_OPTIONS: NonNullable<RecruitingMeta['stateType']>[] = [
+  'entry', 'normal', 'selected', 'terminalRejected', 'terminalWithdrawn', 'approval',
+];
+const RECRUITING_ACTION_TYPES: RecruitingActionType[] = [
+  'move', 'sendNotification', 'sendInterviewInvite', 'requestAssessment',
+  'requestInformation', 'initiateBackgroundCheck', 'requestTaxCredit',
+  'moveToHR', 'addPendingWorker',
+];
+const INTEGRATION_ACTION_TYPES = new Set<RecruitingActionType>([
+  'initiateBackgroundCheck', 'requestAssessment', 'requestTaxCredit', 'addPendingWorker',
+]);
+const EVENT_OPTIONS: RecruitingAction['event'][] = ['onEnter', 'onLeave', 'onEvent'];
 
 function Label({ text }: { text: string }) {
   return (
@@ -33,6 +45,90 @@ const sectionStyle: React.CSSProperties = {
 
 function FieldRow({ children }: { children: React.ReactNode }) {
   return <div style={{ marginBottom: 10 }}>{children}</div>;
+}
+
+const smallSelectStyle: React.CSSProperties = { ...inputStyle, marginBottom: 6, fontSize: 11 };
+
+// Pure CRUD over RecruitingAction[] — no canvas rendering here (badges/trigger
+// wires are a later slice); persists via the same updateNodeData path as any
+// other node field, one level deeper into `recruiting.actions`.
+function ActionsEditor({ actions, targetOptions, onChange }: {
+  actions: RecruitingAction[];
+  targetOptions: OrcNode[];
+  onChange: (actions: RecruitingAction[]) => void;
+}) {
+  const updateAction = (idx: number, patch: Partial<RecruitingAction>) => {
+    onChange(actions.map((a, i) => (i === idx ? { ...a, ...patch } : a)));
+  };
+  const removeAction = (idx: number) => {
+    onChange(actions.filter((_, i) => i !== idx));
+  };
+  const addAction = () => {
+    onChange([...actions, { id: crypto.randomUUID(), type: 'move', event: 'onEnter' }]);
+  };
+
+  return (
+    <div>
+      {actions.length === 0 && (
+        <div style={{ color: '#475569', fontSize: 11, marginBottom: 8 }}>No actions yet.</div>
+      )}
+      {actions.map((a, idx) => {
+        const needsTarget = INTEGRATION_ACTION_TYPES.has(a.type);
+        return (
+          <div key={a.id} style={{ border: '1px solid #334155', borderRadius: 4, padding: 8, marginBottom: 8 }}>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginBottom: 6 }}>
+              <select
+                style={{ ...smallSelectStyle, marginBottom: 0, flex: 1 }}
+                value={a.type}
+                onChange={(e) => updateAction(idx, { type: e.target.value as RecruitingActionType })}
+              >
+                {RECRUITING_ACTION_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <button
+                onClick={() => removeAction(idx)}
+                title="Remove action"
+                style={{ background: 'none', border: '1px solid #334155', borderRadius: 4, color: '#f87171', cursor: 'pointer', padding: '4px 8px', fontSize: 11 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <select
+              style={smallSelectStyle}
+              value={a.event}
+              onChange={(e) => updateAction(idx, { event: e.target.value as RecruitingAction['event'] })}
+            >
+              {EVENT_OPTIONS.map((ev) => <option key={ev} value={ev}>{ev}</option>)}
+            </select>
+
+            <input
+              style={smallSelectStyle}
+              placeholder="Condition (optional, e.g. if country = US)"
+              value={a.condition ?? ''}
+              onChange={(e) => updateAction(idx, { condition: e.target.value || undefined })}
+            />
+
+            {needsTarget && (
+              <select
+                style={{ ...smallSelectStyle, marginBottom: 0 }}
+                value={a.targetNodeId ?? ''}
+                onChange={(e) => updateAction(idx, { targetNodeId: e.target.value || undefined })}
+              >
+                <option value="">Select target...</option>
+                {targetOptions.map((t) => <option key={t.id} value={t.id}>{t.label} ({t.kind})</option>)}
+              </select>
+            )}
+          </div>
+        );
+      })}
+      <button
+        onClick={addAction}
+        style={{ background: 'none', border: '1px dashed #334155', borderRadius: 4, color: '#94a3b8', cursor: 'pointer', padding: '6px 10px', fontSize: 11, width: '100%' }}
+      >
+        + Add Action
+      </button>
+    </div>
+  );
 }
 
 function NodeFields({ kind, fields, onField }: { kind: string; fields: Record<string, unknown>; onField: (key: string, val: unknown) => void }) {
@@ -188,6 +284,7 @@ export function FieldPanel() {
   const edges = useStore((s) => s.edges);
   const updateNodeData = useStore((s) => s.updateNodeData);
   const updateNodeSecurity = useStore((s) => s.updateNodeSecurity);
+  const updateStateActions = useStore((s) => s.updateStateActions);
   const updateEdgeData = useStore((s) => s.updateEdgeData);
   const updateEdgeSecurity = useStore((s) => s.updateEdgeSecurity);
 
@@ -250,6 +347,72 @@ export function FieldPanel() {
           fields={d.fields}
           onField={(key, val) => updateNodeData(d.id, { fields: { ...d.fields, [key]: val } })}
         />
+
+        {d.category === 'state' && (
+          <div style={sectionStyle}>
+            <div style={{ color: '#f59e0b', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+              Recruiting
+            </div>
+
+            <FieldRow>
+              <Label text="State Type" />
+              <select
+                style={inputStyle}
+                value={d.recruiting?.stateType ?? ''}
+                onChange={(e) =>
+                  updateNodeData(d.id, {
+                    recruiting: { ...d.recruiting, stateType: (e.target.value || undefined) as RecruitingMeta['stateType'] },
+                  })
+                }
+              >
+                <option value="">Not set</option>
+                {STATE_TYPE_OPTIONS.map((st) => <option key={st} value={st}>{st}</option>)}
+              </select>
+            </FieldRow>
+
+            <Label text="Actions" />
+            <ActionsEditor
+              actions={d.recruiting?.actions ?? []}
+              targetOptions={nodes
+                .filter((n) => n.id !== d.id && (n.data.category === 'capability' || n.data.category === 'system'))
+                .map((n) => n.data)}
+              onChange={(actions) => updateStateActions(d.id, actions)}
+            />
+          </div>
+        )}
+
+        {d.category === 'group' && d.groupType === 'phase' && (
+          <div style={sectionStyle}>
+            <div style={{ color: '#f59e0b', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+              Recruiting
+            </div>
+
+            <FieldRow>
+              <Label text="Phase Order" />
+              <input
+                type="number"
+                style={inputStyle}
+                value={d.recruiting?.phaseOrder ?? ''}
+                onChange={(e) =>
+                  updateNodeData(d.id, {
+                    recruiting: { ...d.recruiting, phaseOrder: e.target.value === '' ? undefined : Number(e.target.value) },
+                  })
+                }
+              />
+            </FieldRow>
+
+            <FieldRow>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center', color: '#e2e8f0', fontSize: 12, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={d.recruiting?.mandatory ?? false}
+                  onChange={(e) => updateNodeData(d.id, { recruiting: { ...d.recruiting, mandatory: e.target.checked } })}
+                />
+                Mandatory (can't remove)
+              </label>
+            </FieldRow>
+          </div>
+        )}
 
         <div style={sectionStyle}>
           <div style={{ color: '#7c3aed', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
@@ -338,11 +501,13 @@ export function FieldPanel() {
             value={d.intent ?? (d.style === 'dashed' ? 'userInteraction' : 'dataflow')}
             onChange={(e) => {
               const intent = e.target.value as WireIntent;
-              updateEdgeData(d.id, { intent, style: intent === 'userInteraction' ? 'dashed' : 'solid' });
+              updateEdgeData(d.id, { intent, style: intent === 'dataflow' ? 'solid' : 'dashed' });
             }}
           >
             <option value="dataflow">Dataflow (solid)</option>
             <option value="userInteraction">User Interaction (dashed)</option>
+            <option value="trigger">Trigger (dashed, Ocean) — auto-managed by the state's actions</option>
+            <option value="transition">Transition (candidate moving between states)</option>
           </select>
         </FieldRow>
 

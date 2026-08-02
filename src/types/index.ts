@@ -11,7 +11,7 @@ export type Transport = 'SFTP-SSH' | 'HTTPS' | 'internal';
 export type Encryption = 'PGP' | 'none';
 export type KeyDirection = 'inbound' | 'outbound';
 export type WireStyle = 'solid' | 'dashed';
-export type NodeCategory = 'capability' | 'system' | 'group';
+export type NodeCategory = 'capability' | 'system' | 'group' | 'state';
 export type NodeSide = 'top' | 'right' | 'bottom' | 'left';
 
 export type GroupType =
@@ -25,7 +25,8 @@ export type GroupType =
   | 'tier'
   | 'vcn'
   | 'subnet'
-  | 'userGroup';
+  | 'userGroup'
+  | 'phase';
 
 export interface NodeSecurity extends Record<string, unknown> {
   auth?: AuthMethod;
@@ -53,9 +54,38 @@ export interface OrcNode extends Record<string, unknown> {
   width?: number;
   height?: number;
   groupType?: GroupType;
+  recruiting?: RecruitingMeta;
 }
 
-export type WireIntent = 'dataflow' | 'userInteraction';
+export type WireIntent = 'dataflow' | 'userInteraction' | 'transition' | 'trigger';
+//   'transition' = candidate application moving between states
+//   'trigger'    = a state's action firing an integration (state -> capability/system)
+
+export type RecruitingActionType =
+  | 'move' | 'sendNotification' | 'sendInterviewInvite' | 'requestAssessment'
+  | 'requestInformation' | 'initiateBackgroundCheck' | 'requestTaxCredit'
+  | 'moveToHR' | 'addPendingWorker';
+
+export interface RecruitingAction {
+  id: string;
+  type: RecruitingActionType;
+  event: 'onEnter' | 'onLeave' | 'onEvent';
+  condition?: string;
+  targetNodeId?: string;
+  // Pattern-authoring only: index into the owning Pattern's design.nodes[], resolved
+  // to a minted targetNodeId by instantiatePattern (mirrors PatternNodeSpec.parentIdx).
+  // Never set on a live design's action — always stripped at instantiation time.
+  targetIdx?: number;
+}
+
+export interface RecruitingMeta extends Record<string, unknown> {
+  phaseOrder?: number;
+  mandatory?: boolean;
+  stateType?:
+    | 'entry' | 'normal' | 'selected'
+    | 'terminalRejected' | 'terminalWithdrawn' | 'approval';
+  actions?: RecruitingAction[];
+}
 
 export interface OrcWire extends Record<string, unknown> {
   id: string;
@@ -76,6 +106,7 @@ export interface Design {
   wires: OrcWire[];
   createdAt: string;
   updatedAt: string;
+  mode?: 'integration' | 'recruiting';
 }
 
 export interface PatternWireSpec {
@@ -83,7 +114,12 @@ export interface PatternWireSpec {
   toIdx: number;
   label?: string;
   style?: WireStyle;
+  intent?: WireIntent;
   security?: WireSecurity;
+}
+
+export interface PatternNodeSpec extends Omit<OrcNode, 'id'> {
+  parentIdx?: number;
 }
 
 export interface Pattern {
@@ -94,7 +130,7 @@ export interface Pattern {
   whenToUse: string;
   gotchas: string[];
   design: {
-    nodes: Omit<OrcNode, 'id'>[];
+    nodes: PatternNodeSpec[];
     wires: PatternWireSpec[];
   };
 }

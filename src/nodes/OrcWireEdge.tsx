@@ -42,12 +42,14 @@ export const OrcWireEdge = memo(({
     targetY,
   });
 
-  const isDashed = data?.style === 'dashed';
-  const strokeColor = selected ? t.strokeSelected : t.stroke;
+  const isTrigger = data?.intent === 'trigger';
+  const isDashed = data?.style === 'dashed' || isTrigger;
+  const strokeColor = selected ? t.strokeSelected : isTrigger ? t.strokeTrigger : t.stroke;
   const secLabel = securityOverlayOn ? getWireSecurityLabel(data) : '';
   const isCleartext = secLabel === 'cleartext ⚠';
   // unique marker ids per theme so the two themes' arrowhead colors don't collide
   const markerSuffix = theme.name;
+  const markerVariant = selected ? 'sel' : isTrigger ? 'trigger' : 'def';
 
   return (
     <>
@@ -59,7 +61,7 @@ export const OrcWireEdge = memo(({
           strokeWidth: selected ? 2.5 : 2,
           strokeDasharray: isDashed ? '6 4' : undefined,
         }}
-        markerEnd={`url(#arrowhead-${markerSuffix}-${selected ? 'sel' : 'def'})`}
+        markerEnd={`url(#arrowhead-${markerSuffix}-${markerVariant})`}
       />
       <defs>
         <marker id={`arrowhead-${markerSuffix}-def`} markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
@@ -67,6 +69,9 @@ export const OrcWireEdge = memo(({
         </marker>
         <marker id={`arrowhead-${markerSuffix}-sel`} markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
           <polyline points="1,1 11,6 1,11" fill="none" stroke={t.strokeSelected} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </marker>
+        <marker id={`arrowhead-${markerSuffix}-trigger`} markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+          <polyline points="1,1 11,6 1,11" fill="none" stroke={t.strokeTrigger} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </marker>
       </defs>
       <EdgeLabelRenderer>

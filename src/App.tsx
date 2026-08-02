@@ -22,6 +22,7 @@ import { getTheme } from './theme';
 import { CapabilityNode } from './nodes/CapabilityNode';
 import { SystemNode } from './nodes/SystemNode';
 import { GroupNode } from './nodes/GroupNode';
+import { StateNode } from './nodes/StateNode';
 import { OrcWireEdge } from './nodes/OrcWireEdge';
 import { Palette } from './components/Palette';
 import { FieldPanel } from './components/FieldPanel';
@@ -34,6 +35,7 @@ const NODE_TYPES: NodeTypes = {
   capabilityNode: CapabilityNode as unknown as NodeTypes[string],
   systemNode: SystemNode as unknown as NodeTypes[string],
   groupNode: GroupNode as unknown as NodeTypes[string],
+  stateNode: StateNode as unknown as NodeTypes[string],
 };
 
 const EDGE_TYPES: EdgeTypes = {
@@ -232,7 +234,10 @@ function Canvas() {
         <MiniMap
           style={{ background: c.minimapBg, border: `1px solid ${c.minimapBorder}` }}
           nodeColor={(n) =>
-            n.type === 'capabilityNode' ? c.minimapCapability : n.type === 'groupNode' ? 'transparent' : c.minimapSystem
+            n.type === 'capabilityNode' ? c.minimapCapability :
+            n.type === 'groupNode' ? 'transparent' :
+            n.type === 'stateNode' ? '#f59e0b' :
+            c.minimapSystem
           }
         />
       </ReactFlow>

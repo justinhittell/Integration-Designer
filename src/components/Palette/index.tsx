@@ -51,13 +51,73 @@ const PHYSICAL_GROUP_NODES: PaletteItem[] = [
   { kind: 'UserGroup', label: 'User Group', category: 'group', groupType: 'userGroup' },
 ];
 
-function PaletteSection({ title, items, color }: { title: string; items: PaletteItem[]; color: string }) {
-  const [collapsed, setCollapsed] = useState(false);
+// Recruiting vocabulary (ORC-Recruiting-Workflows-PRD R1/R2). Rendered as its own
+// always-visible, collapsed-by-default section further down, with subsection
+// labels — kept as separate arrays so later slices (L3+) can append without
+// restructuring.
+const RECRUITING_CSP_NODES: PaletteItem[] = [
+  { kind: 'PhaseGroup', label: 'Phase', category: 'group', groupType: 'phase' },
+  { kind: 'State', label: 'State', category: 'state' },
+];
 
-  const onDragStart = (e: React.DragEvent, item: PaletteItem) => {
-    e.dataTransfer.setData('application/orc-node', JSON.stringify(item));
-    e.dataTransfer.effectAllowed = 'move';
+// New system kinds (PRD §R1 kind table) — reuse the existing SystemNode component,
+// just new `kind` strings/icons.
+const RECRUITING_SYSTEM_NODES: PaletteItem[] = [
+  { kind: 'BackgroundCheckVendor', label: 'Background Check Vendor', category: 'system' },
+  { kind: 'AssessmentVendor', label: 'Assessment Vendor', category: 'system' },
+  { kind: 'TaxCreditVendor', label: 'Tax Credit Vendor', category: 'system' },
+  { kind: 'JobBoard', label: 'Job Board', category: 'system' },
+  { kind: 'OnboardingJourneys', label: 'Onboarding Journeys', category: 'system' },
+  { kind: 'PendingWorker', label: 'Pending Worker', category: 'system' },
+];
+
+// Context kinds (PRD §R1) — reuse SystemNode; these represent recruiting-domain
+// objects rather than systems, but ride the same rendering/FieldPanel path.
+const RECRUITING_CONTEXT_NODES: PaletteItem[] = [
+  { kind: 'JobRequisition', label: 'Job Requisition', category: 'system' },
+  { kind: 'JobApplication', label: 'Job Application', category: 'system' },
+  { kind: 'JobOffer', label: 'Job Offer', category: 'system' },
+  { kind: 'CandidatePool', label: 'Candidate Pool', category: 'system' },
+];
+
+function onPaletteItemDragStart(e: React.DragEvent, item: PaletteItem) {
+  e.dataTransfer.setData('application/orc-node', JSON.stringify(item));
+  e.dataTransfer.effectAllowed = 'move';
+}
+
+function paletteItemStyle(item: PaletteItem, color: string): React.CSSProperties {
+  return {
+    background: color,
+    border: `1px ${item.category === 'group' ? 'dashed' : 'solid'} ${
+      item.category === 'capability' ? '#0891b2' : item.category === 'system' ? '#7c3aed' : item.category === 'state' ? '#f59e0b' : '#64748b'
+    }`,
+    borderRadius: item.category === 'capability' ? 8 : item.category === 'system' ? 4 : item.category === 'state' ? 999 : 6,
+    padding: '6px 10px',
+    fontSize: 12,
+    color: item.category === 'capability' ? '#e0f2fe' : item.category === 'system' ? '#ede9fe' : item.category === 'state' ? '#fef3c7' : '#cbd5e1',
+    cursor: 'grab',
+    userSelect: 'none',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   };
+}
+
+function PaletteItemChip({ item, color }: { item: PaletteItem; color: string }) {
+  return (
+    <div
+      draggable
+      onDragStart={(e) => onPaletteItemDragStart(e, item)}
+      style={paletteItemStyle(item, color)}
+      title={`Drag to add: ${item.label}`}
+    >
+      {item.label}
+    </div>
+  );
+}
+
+function PaletteSection({ title, items, color, defaultCollapsed }: { title: string; items: PaletteItem[]; color: string; defaultCollapsed?: boolean }) {
+  const [collapsed, setCollapsed] = useState(defaultCollapsed ?? false);
 
   return (
     <div style={{ marginBottom: 12 }}>
@@ -86,28 +146,57 @@ function PaletteSection({ title, items, color }: { title: string; items: Palette
       {!collapsed && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
           {items.map((item) => (
-            <div
-              key={`${item.kind}-${item.label}`}
-              draggable
-              onDragStart={(e) => onDragStart(e, item)}
-              style={{
-                background: color,
-                border: `1px ${item.category === 'group' ? 'dashed' : 'solid'} ${
-                  item.category === 'capability' ? '#0891b2' : item.category === 'system' ? '#7c3aed' : '#64748b'
-                }`,
-                borderRadius: item.category === 'capability' ? 8 : item.category === 'system' ? 4 : 6,
-                padding: '6px 10px',
-                fontSize: 12,
-                color: item.category === 'capability' ? '#e0f2fe' : item.category === 'system' ? '#ede9fe' : '#cbd5e1',
-                cursor: 'grab',
-                userSelect: 'none',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-              title={`Drag to add: ${item.label}`}
-            >
-              {item.label}
+            <PaletteItemChip key={`${item.kind}-${item.label}`} item={item} color={color} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Recruiting section groups its items into labeled subsections ("CSP", and
+// later "Recruiting systems") under a single collapse toggle, per the PRD's
+// locked-in decision that this section is always visible but collapsed by
+// default — independent of `design.mode`.
+function RecruitingPaletteSection({ subsections }: { subsections: { label: string; items: PaletteItem[]; color: string }[] }) {
+  const [collapsed, setCollapsed] = useState(true);
+
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <button
+        onClick={() => setCollapsed((c) => !c)}
+        style={{
+          width: '100%',
+          background: 'none',
+          border: 'none',
+          color: '#94a3b8',
+          fontSize: 11,
+          fontWeight: 700,
+          textTransform: 'uppercase',
+          letterSpacing: 1,
+          cursor: 'pointer',
+          textAlign: 'left',
+          padding: '4px 0',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
+        Recruiting
+        <span>{collapsed ? '▶' : '▼'}</span>
+      </button>
+      {!collapsed && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
+          {subsections.map((sub) => (
+            <div key={sub.label}>
+              <div style={{ color: '#64748b', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
+                {sub.label}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {sub.items.map((item) => (
+                  <PaletteItemChip key={`${item.kind}-${item.label}`} item={item} color={sub.color} />
+                ))}
+              </div>
             </div>
           ))}
         </div>
@@ -137,6 +226,13 @@ export function Palette() {
       <PaletteSection title="Systems" items={SYSTEM_NODES} color="#2e1065" />
       <PaletteSection title="Groups — Logical" items={LOGICAL_GROUP_NODES} color="#1e293b" />
       <PaletteSection title="Groups — Physical" items={PHYSICAL_GROUP_NODES} color="#1e293b" />
+      <RecruitingPaletteSection
+        subsections={[
+          { label: 'CSP', items: RECRUITING_CSP_NODES, color: '#1a2942' },
+          { label: 'Recruiting Systems', items: RECRUITING_SYSTEM_NODES, color: '#2e1065' },
+          { label: 'Context', items: RECRUITING_CONTEXT_NODES, color: '#2e1065' },
+        ]}
+      />
     </div>
   );
 }
