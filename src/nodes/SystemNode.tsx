@@ -1,0 +1,98 @@
+import { memo } from 'react';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
+import type { OrcNode } from '../types';
+import { useStore } from '../store';
+import { getTheme } from '../theme';
+
+const KIND_ICONS: Record<string, string> = {
+  OracleFusionHCM: '🏢',
+  ORC: '🎯',
+  DataWarehouse: '🗄️',
+  ThirdPartyVendor: '🔌',
+  Beamery: '🔮',
+  Workday: '💼',
+  SFTP: '📁',
+  OnboardingSystem: '🚪',
+};
+
+export const SystemNode = memo(({ data, selected }: NodeProps & { data: OrcNode }) => {
+  const settings = useStore((s) => s.settings);
+  const securityOverlayOn = settings.securityOverlayOn;
+  const t = getTheme(settings.theme).system;
+  const fontFamily = getTheme(settings.theme).fontFamily;
+
+  const icon = KIND_ICONS[data.kind] ?? '📦';
+  const sec = data.security ?? {};
+  const hasAuth = sec.auth && sec.auth !== 'None';
+  const roleCount = sec.roles?.length ?? 0;
+
+  return (
+    <div
+      style={{
+        background: selected ? t.bgSelected : t.bg,
+        border: `2px solid ${selected ? t.borderSelected : t.border}`,
+        borderRadius: 6,
+        padding: '8px 14px',
+        minWidth: 150,
+        maxWidth: 190,
+        color: t.text,
+        fontSize: 12,
+        fontFamily,
+        boxShadow: selected ? t.shadowSelected : t.shadow,
+        cursor: 'default',
+        position: 'relative',
+      }}
+    >
+      <Handle type="source" position={Position.Left} id="left" style={{ background: t.handle }} />
+      <Handle type="source" position={Position.Right} id="right" style={{ background: t.handle }} />
+      <Handle type="source" position={Position.Top} id="top" style={{ background: t.handle }} />
+      <Handle type="source" position={Position.Bottom} id="bottom" style={{ background: t.handle }} />
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+        <span style={{ fontSize: 16 }}>{icon}</span>
+        <span style={{ fontWeight: 700, fontSize: 10, color: t.kindText, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+          SYSTEM
+        </span>
+      </div>
+      <div style={{ fontWeight: 600, fontSize: 13, lineHeight: 1.3, wordBreak: 'break-word' }}>{data.label}</div>
+
+      {securityOverlayOn && (
+        <div style={{ marginTop: 6, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          <span title={hasAuth ? `Auth: ${sec.auth}` : 'No auth set'} style={{ fontSize: 14 }}>
+            {hasAuth ? '🔒' : '🔓'}
+          </span>
+          {hasAuth && (
+            <span
+              style={{
+                background: roleCount === 0 ? '#dc2626' : '#166534',
+                color: '#fff',
+                borderRadius: 10,
+                padding: '1px 6px',
+                fontSize: 10,
+                fontWeight: 700,
+              }}
+              title={roleCount === 0 ? 'No roles declared!' : `${roleCount} role(s)`}
+            >
+              {roleCount} roles
+            </span>
+          )}
+          {sec.auth && (
+            <span
+              style={{
+                background: t.chipBg,
+                color: t.chipText,
+                borderRadius: 4,
+                padding: '1px 5px',
+                fontSize: 10,
+              }}
+            >
+              {sec.auth}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
+
+SystemNode.displayName = 'SystemNode';

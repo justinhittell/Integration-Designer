@@ -1,0 +1,97 @@
+[
+  {
+    "title": "Logical - Example - Components with Groups",
+    "filename": "logical_example_components_with_groups.svg",
+    "bytes": 2020
+  },
+  {
+    "title": "Logical - Example - On-Premises Components with Groups",
+    "filename": "logical_example_on_premises_components_with_groups.svg",
+    "bytes": 2020
+  },
+  {
+    "title": "Physical - Example - 1",
+    "filename": "physical_example_1.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Example - 2",
+    "filename": "physical_example_2.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Example - 3",
+    "filename": "physical_example_3.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Example - 4",
+    "filename": "physical_example_4.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Example - 5",
+    "filename": "physical_example_5.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Example - 6",
+    "filename": "physical_example_6.svg",
+    "bytes": 2370
+  },
+  {
+    "title": "Physical - Grouping - Subnet",
+    "filename": "physical_grouping_subnet.svg",
+    "bytes": 2370
+  },
+  {
+    "title": "Physical - Grouping - VCN",
+    "filename": "physical_grouping_vcn.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Special Connectors - FastConnect - Horizontal",
+    "filename": "physical_special_connectors_fastconnect_horizontal.svg",
+    "bytes": 5252
+  },
+  {
+    "title": "Physical - Special Connectors - FastConnect - Vertical",
+    "filename": "physical_special_connectors_fastconnect_vertical.svg",
+    "bytes": 5252
+  },
+  {
+    "title": "Physical - Special Connectors - Remote Peering - Horizontal",
+    "filename": "physical_special_connectors_remote_peering_horizontal.svg",
+    "bytes": 10245
+  },
+  {
+    "title": "Physical - Special Connectors - Remote Peering - Vertical",
+    "filename": "physical_special_connectors_remote_peering_vertical.svg",
+    "bytes": 10245
+  },
+  {
+    "title": "Physical - Special Connectors - Site-to-site-VPN - Vertical",
+    "filename": "physical_special_connectors_site_to_site_vpn_vertical.svg",
+    "bytes": 3833
+  },
+  {
+    "title": "Physical - Templates - horizontal",
+    "filename": "physical_templates_horizontal.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Templates - horizontal - with FastConnect",
+    "filename": "physical_templates_horizontal_with_fastconnect.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "Physical - Templates - vertical",
+    "filename": "physical_templates_vertical.svg",
+    "bytes": 3552
+  },
+  {
+    "title": "untitled",
+    "filename": "untitled.svg",
+    "bytes": 3833
+  }
+]
