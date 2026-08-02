@@ -1,7 +1,134 @@
 import { useState, useCallback } from 'react';
 import { useStore } from '../../store';
 import { SEEDED_PATTERNS } from '../../data/seededPatterns';
-import type { OrcNode, OrcWire } from '../../types';
+import type { OrcNode, OrcWire, RecruitingActionType } from '../../types';
+
+const ACTION_LABELS: Record<RecruitingActionType, string> = {
+  move: 'Move',
+  sendNotification: 'Send Notification',
+  sendInterviewInvite: 'Send Interview Invite',
+  requestAssessment: 'Request Assessment',
+  requestInformation: 'Request Information',
+  initiateBackgroundCheck: 'Initiate Background Check',
+  requestTaxCredit: 'Request Tax Credit Screening',
+  moveToHR: 'Move to HR',
+  addPendingWorker: 'Add Pending Worker',
+};
+
+const EVENT_LABELS: Record<string, string> = {
+  onEnter: 'on enter',
+  onLeave: 'on leave',
+  onEvent: 'on event',
+};
+
+const STATE_TYPE_NOTES: Record<string, string> = {
+  entry: 'entry',
+  approval: 'approval',
+  terminalRejected: 'terminal: rejected',
+  terminalWithdrawn: 'terminal: withdrawn',
+};
+
+function renderHopLines(wire: OrcWire, nodeMap: Record<string, OrcNode>): string[] {
+  const lines: string[] = [];
+  const src = nodeMap[wire.from];
+  const tgt = nodeMap[wire.to];
+  if (!src || !tgt) return lines;
+
+  lines.push(`### ${src.label} → ${tgt.label}`);
+
+  const mechNode = src.category === 'capability' ? src : tgt.category === 'capability' ? tgt : null;
+  if (mechNode) {
+    let mech = `${mechNode.kind}`;
+    if (mechNode.kind === 'OICIntegration' && mechNode.fields['integrationName']) {
+      mech += ` — ${mechNode.fields['integrationName']}`;
+    }
+    if (mechNode.kind === 'RESTAPICall' && mechNode.fields['method']) {
+      mech += ` (${mechNode.fields['method']})`;
+    }
+    lines.push(`- **Mechanism:** ${mech}`);
+  }
+
+  const schedNode = [src, tgt].find(
+    (n) => (n.kind === 'HCMExtract' && n.fields['schedule']) ||
+      (n.kind === 'OICIntegration' && n.fields['triggerType']) ||
+      (n.kind === 'BusinessEvent' && n.fields['eventName']) ||
+      (n.kind === 'ATOMFeed' && n.fields['pollFrequency'])
+  );
+  if (schedNode) {
+    if (schedNode.kind === 'HCMExtract') lines.push(`- **Schedule:** ${schedNode.fields['schedule']}`);
+    if (schedNode.kind === 'OICIntegration') lines.push(`- **Trigger:** ${schedNode.fields['triggerType']}`);
+    if (schedNode.kind === 'BusinessEvent') lines.push(`- **Event:** ${schedNode.fields['eventName']}`);
+    if (schedNode.kind === 'ATOMFeed') lines.push(`- **Poll Frequency:** ${schedNode.fields['pollFrequency']}`);
+  }
+
+  const intent = wire.intent ?? (wire.style === 'dashed' ? 'userInteraction' : 'dataflow');
+  const intentLabel =
+    intent === 'userInteraction' ? 'User Interaction (dashed)' :
+    intent === 'trigger' ? 'Trigger (dashed)' :
+    intent === 'transition' ? 'Transition (solid)' :
+    'Dataflow (solid)';
+  lines.push(`- **Intent:** ${intentLabel}`);
+  if (wire.label) lines.push(`- **Data:** ${wire.label}`);
+
+  const mechIsOIC = src.kind === 'OICIntegration' || tgt.kind === 'OICIntegration';
+  if (mechIsOIC) lines.push('- **Error/Retry:** OIC handles retries and error routing');
+
+  lines.push('');
+  return lines;
+}
+
+function buildRecruitingWorkflowLines(
+  designName: string,
+  nodes: OrcNode[],
+  nodeMap: Record<string, OrcNode>
+): string[] {
+  const lines: string[] = [];
+  const phases = nodes
+    .filter((n) => n.category === 'group' && n.groupType === 'phase')
+    .map((n, idx) => ({ node: n, idx }))
+    .sort((a, b) => {
+      const oa = a.node.recruiting?.phaseOrder ?? Number.MAX_SAFE_INTEGER;
+      const ob = b.node.recruiting?.phaseOrder ?? Number.MAX_SAFE_INTEGER;
+      return oa !== ob ? oa - ob : a.idx - b.idx;
+    })
+    .map((e) => e.node);
+
+  if (phases.length === 0) return lines;
+
+  lines.push(`## Recruiting Workflow (Candidate Selection Process: ${designName})`);
+  lines.push('');
+
+  for (const phase of phases) {
+    const mandatory = phase.recruiting?.mandatory;
+    lines.push(`### ${phase.label}${mandatory ? ' [mandatory]' : ''}`);
+
+    const states = nodes.filter((n) => n.category === 'state' && n.parentId === phase.id);
+    const stateLabels = states.map((s) => {
+      const note = s.recruiting?.stateType ? STATE_TYPE_NOTES[s.recruiting.stateType] : undefined;
+      return note ? `${s.label} (${note})` : s.label;
+    });
+    lines.push(`- States: ${stateLabels.length > 0 ? stateLabels.join(', ') : '(none)'}`);
+
+    const actionEntries: string[] = [];
+    for (const state of states) {
+      for (const action of state.recruiting?.actions ?? []) {
+        const target = action.targetNodeId ? nodeMap[action.targetNodeId] : undefined;
+        let entry = `${state.label} — ${ACTION_LABELS[action.type]} (${EVENT_LABELS[action.event] ?? action.event}`;
+        if (action.condition) entry += `, condition: ${action.condition}`;
+        entry += ')';
+        if (target) entry += ` → fires ${target.label}`;
+        actionEntries.push(entry);
+      }
+    }
+    if (actionEntries.length > 0) {
+      lines.push('- Automated actions:');
+      for (const entry of actionEntries) lines.push(`    - ${entry}`);
+    }
+    lines.push('');
+  }
+
+  return lines;
+}
 
 function buildSpec(
   designName: string,
@@ -45,59 +172,26 @@ function buildSpec(
   }
   lines.push('');
 
+  const nodeMap = Object.fromEntries(nodes.map((n) => [n.id, n]));
+
+  // Recruiting Workflow + Integrations Fired (above Integration Hops, recruiting designs only)
+  lines.push(...buildRecruitingWorkflowLines(designName, nodes, nodeMap));
+
+  const triggerWires = wires.filter((w) => w.intent === 'trigger');
+  if (triggerWires.length > 0) {
+    lines.push('## Integrations Fired by the Process');
+    lines.push('');
+    for (const wire of triggerWires) {
+      lines.push(...renderHopLines(wire, nodeMap));
+    }
+  }
+
   // Integration Hops
   lines.push('## Integration Hops');
   lines.push('');
 
-  const nodeMap = Object.fromEntries(nodes.map((n) => [n.id, n]));
-
   for (const wire of wires) {
-    const src = nodeMap[wire.from];
-    const tgt = nodeMap[wire.to];
-    if (!src || !tgt) continue;
-
-    lines.push(`### ${src.label} → ${tgt.label}`);
-
-    // Determine mechanism from capability node
-    const mechNode = src.category === 'capability' ? src : tgt.category === 'capability' ? tgt : null;
-    if (mechNode) {
-      let mech = `${mechNode.kind}`;
-      if (mechNode.kind === 'OICIntegration' && mechNode.fields['integrationName']) {
-        mech += ` — ${mechNode.fields['integrationName']}`;
-      }
-      if (mechNode.kind === 'RESTAPICall' && mechNode.fields['method']) {
-        mech += ` (${mechNode.fields['method']})`;
-      }
-      lines.push(`- **Mechanism:** ${mech}`);
-    }
-
-    // Schedule/Trigger
-    const schedNode = [src, tgt].find(
-      (n) => (n.kind === 'HCMExtract' && n.fields['schedule']) ||
-        (n.kind === 'OICIntegration' && n.fields['triggerType']) ||
-        (n.kind === 'BusinessEvent' && n.fields['eventName']) ||
-        (n.kind === 'ATOMFeed' && n.fields['pollFrequency'])
-    );
-    if (schedNode) {
-      if (schedNode.kind === 'HCMExtract') lines.push(`- **Schedule:** ${schedNode.fields['schedule']}`);
-      if (schedNode.kind === 'OICIntegration') lines.push(`- **Trigger:** ${schedNode.fields['triggerType']}`);
-      if (schedNode.kind === 'BusinessEvent') lines.push(`- **Event:** ${schedNode.fields['eventName']}`);
-      if (schedNode.kind === 'ATOMFeed') lines.push(`- **Poll Frequency:** ${schedNode.fields['pollFrequency']}`);
-    }
-
-    const intent = wire.intent ?? (wire.style === 'dashed' ? 'userInteraction' : 'dataflow');
-    const intentLabel =
-      intent === 'userInteraction' ? 'User Interaction (dashed)' :
-      intent === 'trigger' ? 'Trigger (dashed)' :
-      intent === 'transition' ? 'Transition (solid)' :
-      'Dataflow (solid)';
-    lines.push(`- **Intent:** ${intentLabel}`);
-    if (wire.label) lines.push(`- **Data:** ${wire.label}`);
-
-    const mechIsOIC = src.kind === 'OICIntegration' || tgt.kind === 'OICIntegration';
-    if (mechIsOIC) lines.push('- **Error/Retry:** OIC handles retries and error routing');
-
-    lines.push('');
+    lines.push(...renderHopLines(wire, nodeMap));
   }
 
   // Security
