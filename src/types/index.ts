@@ -117,6 +117,11 @@ export interface PatternWireSpec {
   style?: WireStyle;
   intent?: WireIntent;
   security?: WireSecurity;
+  // Which handle each end attaches to. Defaults to right -> left, which suits the
+  // left-to-right integration patterns; vertically stacked states inside a phase
+  // lane want bottom -> top, otherwise the wire loops out around the lane edge.
+  fromSide?: NodeSide;
+  toSide?: NodeSide;
 }
 
 export interface PatternNodeSpec extends Omit<OrcNode, 'id'> {

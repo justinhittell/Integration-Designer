@@ -514,4 +514,273 @@ export const SEEDED_PATTERNS: Pattern[] = [
       ],
     },
   },
+  {
+    id: 'R-CSP-5',
+    name: 'Sourcing & Candidate Pipeline',
+    description: 'Where applications come from before the CSP — job-board distribution and candidate pools feed a requisition, which produces an application that enters the New phase',
+    tags: ['recruiting', 'csp', 'sourcing', 'pipeline'],
+    whenToUse: 'Modeling top-of-funnel: job distribution and pipelining into the New phase',
+    gotchas: [
+      'Pools/pipelining are pre-CSP — a prospect is not an applicant until they apply',
+      'Job distribution is its own integration surface (job boards, Recruiting Booster)',
+      'One requisition can be fed by many sources; dedupe candidates across them',
+    ],
+    design: {
+      nodes: [
+        { kind: 'JobBoard', category: 'system', label: 'Job Board', fields: {}, x: 0, y: 0 },
+        { kind: 'CandidatePool', category: 'system', label: 'Candidate Pool', fields: {}, x: 0, y: 140 },
+        { kind: 'JobRequisition', category: 'system', label: 'Job Requisition', fields: {}, x: 300, y: 70 },
+        { kind: 'JobApplication', category: 'system', label: 'Job Application', fields: {}, x: 600, y: 70 },
+        { kind: 'PhaseGroup', category: 'group', label: 'New', fields: {}, x: 900, y: 0, groupType: 'phase', width: 260, height: 160, recruiting: { phaseOrder: 0 } },
+        { kind: 'To Be Reviewed', category: 'state', label: 'To Be Reviewed', fields: {}, x: 55, y: 40, parentIdx: 4, recruiting: { stateType: 'entry' } },
+        { kind: 'Selected for Screening', category: 'state', label: 'Selected for Screening', fields: {}, x: 55, y: 95, parentIdx: 4, recruiting: { stateType: 'selected' } },
+      ],
+      wires: [
+        { fromIdx: 0, toIdx: 2, label: 'post to board', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 1, toIdx: 2, label: 'pipeline prospects', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 2, toIdx: 3, label: 'candidate applies', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 3, toIdx: 5, label: 'enters New phase', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 5, toIdx: 6, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+      ],
+    },
+  },
+  {
+    id: 'R-CSP-6',
+    name: 'Tax Credit (WOTC) Screening',
+    description: 'A Work Opportunity Tax Credit screening fired from the New phase via a tax-credit partner; hiring confirmation is sent later at HR',
+    tags: ['recruiting', 'csp', 'bridge', 'tax-credit'],
+    whenToUse: 'Employers claiming WOTC — screening must happen at/near application, before hire',
+    gotchas: [
+      'WOTC eligibility must be screened before or on the hire date to qualify',
+      'Send Tax Credit Hiring Confirmation is a separate action that fires later, at the HR phase',
+      'Eligibility determination from the vendor is asynchronous',
+    ],
+    design: {
+      nodes: [
+        { kind: 'PhaseGroup', category: 'group', label: 'New', fields: {}, x: 0, y: 0, groupType: 'phase', width: 260, height: 260, recruiting: { phaseOrder: 0 } },
+        {
+          kind: 'To Be Reviewed', category: 'state', label: 'To Be Reviewed', fields: {}, x: 55, y: 40, parentIdx: 0,
+          recruiting: {
+            stateType: 'entry',
+            actions: [{ id: 'r-csp-6-a1', type: 'requestTaxCredit', event: 'onEnter', targetIdx: 4 }],
+          },
+        },
+        { kind: 'Reviewed', category: 'state', label: 'Reviewed', fields: {}, x: 55, y: 115, parentIdx: 0, recruiting: { stateType: 'normal' } },
+        { kind: 'Selected for Screening', category: 'state', label: 'Selected for Screening', fields: {}, x: 55, y: 174, parentIdx: 0, recruiting: { stateType: 'selected' } },
+        { kind: 'OICIntegration', category: 'capability', label: 'OIC Integration', fields: {}, x: 400, y: 40, security: { auth: 'OAuth2-ClientCreds' } },
+        { kind: 'TaxCreditVendor', category: 'system', label: 'Tax Credit Vendor', fields: {}, x: 700, y: 40 },
+      ],
+      wires: [
+        { fromIdx: 1, toIdx: 4, label: 'request tax credit', style: 'dashed', intent: 'trigger' },
+        { fromIdx: 4, toIdx: 5, label: 'WOTC screening', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 1, toIdx: 2, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 2, toIdx: 3, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+      ],
+    },
+  },
+  {
+    id: 'R-CSP-7',
+    name: 'Interview Scheduling & Feedback',
+    description: 'The Interview and Selection phase with automated interview invites and feedback collection — actions that fire notifications, not integrations (badges only, no trigger wires)',
+    tags: ['recruiting', 'csp', 'interview'],
+    whenToUse: 'Showing interview automation and how pure-ORC actions render as badges without drawing integration wires',
+    gotchas: [
+      'Send Interview Invite is email/calendar automation, not an external integration node',
+      'Feedback is collected from the hiring team via notifications, not a system call',
+      'Calendar integration is possible but often left manual',
+    ],
+    design: {
+      nodes: [
+        { kind: 'PhaseGroup', category: 'group', label: 'Interview and Selection', fields: {}, x: 0, y: 0, groupType: 'phase', width: 280, height: 470, recruiting: { phaseOrder: 2 } },
+        {
+          kind: 'Interview to Be Scheduled', category: 'state', label: 'Interview to Be Scheduled', fields: {}, x: 55, y: 40, parentIdx: 0,
+          recruiting: {
+            stateType: 'entry',
+            actions: [{ id: 'r-csp-7-a1', type: 'sendInterviewInvite', event: 'onEnter' }],
+          },
+        },
+        { kind: 'Interview Scheduled', category: 'state', label: 'Interview Scheduled', fields: {}, x: 55, y: 134, parentIdx: 0, recruiting: { stateType: 'normal' } },
+        { kind: 'Interview Completed', category: 'state', label: 'Interview Completed', fields: {}, x: 55, y: 193, parentIdx: 0, recruiting: { stateType: 'normal' } },
+        {
+          kind: 'Feedback Requested', category: 'state', label: 'Feedback Requested', fields: {}, x: 55, y: 252, parentIdx: 0,
+          recruiting: {
+            stateType: 'normal',
+            actions: [{ id: 'r-csp-7-a2', type: 'sendNotification', event: 'onEnter', condition: 'to hiring team' }],
+          },
+        },
+        { kind: 'Feedback Completed', category: 'state', label: 'Feedback Completed', fields: {}, x: 55, y: 327, parentIdx: 0, recruiting: { stateType: 'normal' } },
+        { kind: 'Selected for Offer', category: 'state', label: 'Selected for Offer', fields: {}, x: 55, y: 386, parentIdx: 0, recruiting: { stateType: 'selected' } },
+      ],
+      wires: [
+        { fromIdx: 1, toIdx: 2, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 2, toIdx: 3, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 3, toIdx: 4, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 4, toIdx: 5, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 5, toIdx: 6, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+      ],
+    },
+  },
+  {
+    id: 'R-CSP-9',
+    name: 'Rejection & Withdrawal Handling',
+    description: 'How every phase exits — the two terminal states (Rejected by Employer, Withdrawn by Candidate) with an automated candidate notification on rejection',
+    tags: ['recruiting', 'csp', 'terminal'],
+    whenToUse: 'Modeling the terminal exits present in every phase and courtesy notifications',
+    gotchas: [
+      'Every phase has both terminal exits — Rejected by Employer and Withdrawn by Candidate',
+      'Rejection reasons are configured on the CSP and selected at the point of rejection',
+      'Candidate notifications are courtesy but often legally/UX required — keep tone/timing configurable',
+    ],
+    design: {
+      nodes: [
+        // Two columns: the happy path runs down the left, the two terminal exits sit in
+        // their own column to the right. Wires here are straight lines, so a branch only
+        // reads as a branch when it has empty space to cross — stacking all four states in
+        // one column makes the exit wires cut straight through the pills between them.
+        { kind: 'PhaseGroup', category: 'group', label: 'Screening', fields: {}, x: 0, y: 0, groupType: 'phase', width: 520, height: 230, recruiting: { phaseOrder: 1 } },
+        { kind: 'Reviewed', category: 'state', label: 'Reviewed', fields: {}, x: 40, y: 40, parentIdx: 0, recruiting: { stateType: 'entry' } },
+        { kind: 'Selected for Interview', category: 'state', label: 'Selected for Interview', fields: {}, x: 40, y: 130, parentIdx: 0, recruiting: { stateType: 'selected' } },
+        {
+          kind: 'Rejected by Employer', category: 'state', label: 'Rejected by Employer', fields: {}, x: 300, y: 30, parentIdx: 0,
+          recruiting: {
+            stateType: 'terminalRejected',
+            actions: [{ id: 'r-csp-9-a1', type: 'sendNotification', event: 'onEnter', condition: 'rejection email to candidate' }],
+          },
+        },
+        { kind: 'Withdrawn by Candidate', category: 'state', label: 'Withdrawn by Candidate', fields: {}, x: 300, y: 130, parentIdx: 0, recruiting: { stateType: 'terminalWithdrawn' } },
+      ],
+      wires: [
+        { fromIdx: 1, toIdx: 2, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        // Left unlabelled on purpose: an edge label whose midpoint falls inside a group
+        // box is painted over by the group (the edge-label renderer sits behind the node
+        // layer), so a label here would simply be invisible. The terminal state names
+        // carry the meaning.
+        { fromIdx: 1, toIdx: 3, label: '', style: 'solid', intent: 'transition', fromSide: 'right', toSide: 'left' },
+        { fromIdx: 1, toIdx: 4, label: '', style: 'solid', intent: 'transition', fromSide: 'right', toSide: 'left' },
+      ],
+    },
+  },
+  {
+    // Composed from R-CSP-1 (phases/states, indices 0-20) + the bridges from R-CSP-3
+    // (assessment), R-CSP-2 (background check, pending worker) and R-CSP-4 (onboarding),
+    // re-pointed into this pattern's merged index space (integration nodes are 21-26).
+    //
+    // Two deliberate deviations from the source patterns, both to keep the merged
+    // artifact internally consistent:
+    //  - OIC -> vendor hops are `dataflow`, following R-CSP-3 and the bridge rule
+    //    ("the state's trigger wire goes to OIC, OIC -> vendor is a normal dataflow
+    //    wire"), rather than R-CSP-2's dashed trigger styling for the same hop.
+    //  - The onboarding journey hangs off Pending Worker as dataflow instead of being
+    //    a trigger wire off the HR entry state. R-CSP-4 authors that wire with no
+    //    backing action, and `updateStateActions` keys trigger wires by
+    //    (from state, to target) — so an unbacked trigger wire silently disappears the
+    //    first time a user edits that state's actions. Every trigger wire here is
+    //    backed by a real action.
+    id: 'R-CSP-8',
+    name: 'Full End-to-End Hire',
+    description: 'The complete journey from application to processed hire — all five phases wired state-to-state, with the assessment gate, background check, pending-worker creation and onboarding handoff all present',
+    tags: ['recruiting', 'csp', 'end-to-end', 'journey'],
+    whenToUse: 'Walking an audience through an entire hire in one diagram, or as the reference artifact when every integration touchpoint needs to be visible at once',
+    gotchas: [
+      'This is a composite for demonstration — a real CSP is scoped per org/location/job family, not one giant process',
+      'Three different vendors are on asynchronous callbacks (assessment, background check); each needs its own timeout and failure path',
+      'The Offer -> HR boundary is where most implementations actually break — pending-worker creation and full hire are different HCM operations',
+      'Candidate PII crosses to two external vendors here; the security overlay should light up on both hops until transport/encryption are set',
+    ],
+    design: {
+      nodes: [
+        // Phases (0-4)
+        { kind: 'PhaseGroup', category: 'group', label: 'New', fields: {}, x: 0, y: 0, groupType: 'phase', width: 260, height: 220, recruiting: { phaseOrder: 0 } },
+        { kind: 'PhaseGroup', category: 'group', label: 'Screening', fields: {}, x: 300, y: 0, groupType: 'phase', width: 260, height: 270, recruiting: { phaseOrder: 1 } },
+        { kind: 'PhaseGroup', category: 'group', label: 'Interview and Selection', fields: {}, x: 600, y: 0, groupType: 'phase', width: 260, height: 270, recruiting: { phaseOrder: 2 } },
+        { kind: 'PhaseGroup', category: 'group', label: 'Offer', fields: {}, x: 900, y: 0, groupType: 'phase', width: 260, height: 400, recruiting: { phaseOrder: 3, mandatory: true } },
+        { kind: 'PhaseGroup', category: 'group', label: 'HR', fields: {}, x: 1200, y: 0, groupType: 'phase', width: 260, height: 270, recruiting: { phaseOrder: 4, mandatory: true } },
+        // New states (5-6), parentIdx: 0
+        { kind: 'To Be Reviewed', category: 'state', label: 'To Be Reviewed', fields: {}, x: 55, y: 40, parentIdx: 0, recruiting: { stateType: 'entry' } },
+        { kind: 'Selected for Screening', category: 'state', label: 'Selected for Screening', fields: {}, x: 55, y: 95, parentIdx: 0, recruiting: { stateType: 'selected' } },
+        // Screening states (7-9), parentIdx: 1 — entry fires the assessment (R-CSP-3 shape)
+        {
+          kind: 'To Be Reviewed', category: 'state', label: 'To Be Reviewed', fields: {}, x: 55, y: 40, parentIdx: 1,
+          recruiting: {
+            stateType: 'entry',
+            actions: [{ id: 'r-csp-8-a1', type: 'requestAssessment', event: 'onEnter', targetIdx: 21 }],
+          },
+        },
+        { kind: 'Phone Screen Completed', category: 'state', label: 'Phone Screen Completed', fields: {}, x: 55, y: 115, parentIdx: 1, recruiting: { stateType: 'normal' } },
+        { kind: 'Selected for Interview', category: 'state', label: 'Selected for Interview', fields: {}, x: 55, y: 174, parentIdx: 1, recruiting: { stateType: 'selected' } },
+        // Interview and Selection states (10-12), parentIdx: 2
+        { kind: 'Interview Scheduled', category: 'state', label: 'Interview Scheduled', fields: {}, x: 55, y: 40, parentIdx: 2, recruiting: { stateType: 'entry' } },
+        { kind: 'Feedback Completed', category: 'state', label: 'Feedback Completed', fields: {}, x: 55, y: 95, parentIdx: 2, recruiting: { stateType: 'normal' } },
+        { kind: 'Selected for Offer', category: 'state', label: 'Selected for Offer', fields: {}, x: 55, y: 150, parentIdx: 2, recruiting: { stateType: 'selected' } },
+        // Offer states (13-17), parentIdx: 3 — Extended fires the background check,
+        // Accepted moves to HR and creates the pending worker (R-CSP-2 shape)
+        { kind: 'Draft', category: 'state', label: 'Draft', fields: {}, x: 55, y: 40, parentIdx: 3, recruiting: { stateType: 'entry' } },
+        { kind: 'Pending Approval', category: 'state', label: 'Pending Approval', fields: {}, x: 55, y: 99, parentIdx: 3, recruiting: { stateType: 'approval' } },
+        { kind: 'Approved', category: 'state', label: 'Approved', fields: {}, x: 55, y: 158, parentIdx: 3, recruiting: { stateType: 'normal' } },
+        {
+          kind: 'Extended', category: 'state', label: 'Extended', fields: {}, x: 55, y: 217, parentIdx: 3,
+          recruiting: {
+            stateType: 'normal',
+            actions: [{ id: 'r-csp-8-a2', type: 'initiateBackgroundCheck', event: 'onEnter', condition: 'US only', targetIdx: 21 }],
+          },
+        },
+        {
+          kind: 'Accepted', category: 'state', label: 'Accepted', fields: {}, x: 55, y: 292, parentIdx: 3,
+          recruiting: {
+            stateType: 'selected',
+            actions: [
+              { id: 'r-csp-8-a3', type: 'moveToHR', event: 'onEnter' },
+              { id: 'r-csp-8-a4', type: 'addPendingWorker', event: 'onEnter', targetIdx: 24 },
+            ],
+          },
+        },
+        // HR states (18-20), parentIdx: 4
+        {
+          kind: 'To Be Processed', category: 'state', label: 'To Be Processed', fields: {}, x: 55, y: 40, parentIdx: 4,
+          recruiting: {
+            stateType: 'entry',
+            actions: [{ id: 'r-csp-8-a5', type: 'sendNotification', event: 'onEnter', condition: 'onboarding welcome to new hire' }],
+          },
+        },
+        { kind: 'Processing', category: 'state', label: 'Processing', fields: {}, x: 55, y: 115, parentIdx: 4, recruiting: { stateType: 'normal' } },
+        { kind: 'Processed', category: 'state', label: 'Processed', fields: {}, x: 55, y: 174, parentIdx: 4, recruiting: { stateType: 'selected' } },
+        // Integration nodes (21-26), laid out in a band below the phase lanes
+        { kind: 'OICIntegration', category: 'capability', label: 'OIC Integration', fields: {}, x: 600, y: 460, security: { auth: 'OAuth2-ClientCreds' } },
+        { kind: 'AssessmentVendor', category: 'system', label: 'Assessment Vendor', fields: {}, x: 240, y: 620 },
+        { kind: 'BackgroundCheckVendor', category: 'system', label: 'HireRight', fields: {}, x: 620, y: 620, security: { auth: 'APIKey' } },
+        { kind: 'OracleFusionHCM', category: 'system', label: 'Oracle Fusion / HCM', fields: {}, x: 1000, y: 460 },
+        { kind: 'PendingWorker', category: 'system', label: 'Pending Worker', fields: {}, x: 1320, y: 460 },
+        { kind: 'OnboardingJourneys', category: 'system', label: 'Onboarding Journeys', fields: {}, x: 1320, y: 620 },
+      ],
+      wires: [
+        // Transitions — the walkable journey, within each phase and across phase boundaries
+        { fromIdx: 5, toIdx: 6, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 6, toIdx: 7, label: '', style: 'solid', intent: 'transition' },
+        { fromIdx: 7, toIdx: 8, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 8, toIdx: 9, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 9, toIdx: 10, label: '', style: 'solid', intent: 'transition' },
+        { fromIdx: 10, toIdx: 11, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 11, toIdx: 12, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 12, toIdx: 13, label: '', style: 'solid', intent: 'transition' },
+        { fromIdx: 13, toIdx: 14, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 14, toIdx: 15, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 15, toIdx: 16, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 16, toIdx: 17, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 17, toIdx: 18, label: '', style: 'solid', intent: 'transition' },
+        { fromIdx: 18, toIdx: 19, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        { fromIdx: 19, toIdx: 20, label: '', style: 'solid', intent: 'transition', fromSide: 'bottom', toSide: 'top' },
+        // Trigger wires — each one backed by an action on the originating state
+        { fromIdx: 7, toIdx: 21, label: 'request assessment', style: 'dashed', intent: 'trigger' },
+        { fromIdx: 16, toIdx: 21, label: 'initiate check', style: 'dashed', intent: 'trigger' },
+        { fromIdx: 17, toIdx: 24, label: 'add pending worker', style: 'dashed', intent: 'trigger' },
+        // Integration hops downstream of OIC / HCM
+        { fromIdx: 21, toIdx: 22, label: 'assessment request', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 22, toIdx: 21, label: 'assessment result', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 21, toIdx: 23, label: 'candidate PII', style: 'solid', intent: 'dataflow', security: {} },
+        { fromIdx: 23, toIdx: 21, label: 'async result', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 24, toIdx: 25, label: 'creates', style: 'solid', intent: 'dataflow' },
+        { fromIdx: 25, toIdx: 26, label: 'starts journey', style: 'solid', intent: 'dataflow' },
+      ],
+    },
+  },
 ];

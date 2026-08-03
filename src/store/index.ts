@@ -517,9 +517,9 @@ export const useStore = create<StoreState>((set, get) => ({
     const newWires: OrcWire[] = pattern.design.wires.map((pw) => ({
       id: crypto.randomUUID(),
       from: idMap[pw.fromIdx],
-      fromSide: 'right' as const,
+      fromSide: pw.fromSide ?? 'right',
       to: idMap[pw.toIdx],
-      toSide: 'left' as const,
+      toSide: pw.toSide ?? 'left',
       label: pw.label ?? '',
       style: pw.style ?? 'solid',
       intent: pw.intent,
