@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useStore } from '../../store';
+import { getTheme } from '../../theme';
 import { SEEDED_PATTERNS } from '../../data/seededPatterns';
 import type { OrcNode, OrcWire, RecruitingActionType } from '../../types';
 
@@ -206,6 +207,7 @@ function buildSpec(
       const s = n.security!;
       lines.push(`- **${n.label}**`);
       if (s.auth) lines.push(`  - Auth: ${s.auth}${s.identityDomain ? ` (${s.identityDomain})` : ''}`);
+      if (s.serviceAccount) lines.push(`  - Service Account: ${s.serviceAccount}`);
       const roles = s.roles ?? [];
       lines.push(`  - Roles: ${roles.length > 0 ? roles.join(', ') : '⚠ None declared'}`);
     }
@@ -273,6 +275,9 @@ export function SpecGeneratorModal({ onClose }: { onClose: () => void }) {
   const edges = useStore((s) => s.edges);
   const designs = useStore((s) => s.designs);
   const activeDesignId = useStore((s) => s.activeDesignId);
+  const themeName = useStore((s) => s.settings.theme);
+  const theme = getTheme(themeName);
+  const p = theme.panel;
 
   const design = designs.find((d) => d.id === activeDesignId);
   const designName = design?.name ?? 'Untitled Design';
@@ -311,21 +316,21 @@ export function SpecGeneratorModal({ onClose }: { onClose: () => void }) {
     >
       <div
         style={{
-          background: '#0f172a', border: '1px solid #334155', borderRadius: 10,
+          background: theme.canvas.controlsBg, border: `1px solid ${p.inputBorder}`, borderRadius: 10,
           width: 760, maxHeight: '85vh', display: 'flex', flexDirection: 'column',
-          color: '#e2e8f0', fontFamily: 'system-ui, sans-serif',
+          color: p.text, fontFamily: 'system-ui, sans-serif',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', padding: '12px 20px', borderBottom: '1px solid #1e293b', gap: 10 }}>
-          <span style={{ fontWeight: 700, fontSize: 14, color: '#7dd3fc', flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '12px 20px', borderBottom: `1px solid ${theme.canvas.controlsBorder}`, gap: 10 }}>
+          <span style={{ fontWeight: 700, fontSize: 14, color: p.accent, flex: 1 }}>
             Generate Spec — {designName}
           </span>
           <button
             onClick={handleCopy}
             style={{
-              background: '#0891b2', color: '#fff', border: 'none', borderRadius: 4,
+              background: p.accent, color: p.accentSolidText, border: 'none', borderRadius: 4,
               padding: '5px 14px', fontSize: 12, cursor: 'pointer', fontWeight: 600,
             }}
           >
@@ -334,7 +339,7 @@ export function SpecGeneratorModal({ onClose }: { onClose: () => void }) {
           <button
             onClick={handleDownload}
             style={{
-              background: '#7c3aed', color: '#fff', border: 'none', borderRadius: 4,
+              background: p.secondary, color: p.accentSolidText, border: 'none', borderRadius: 4,
               padding: '5px 14px', fontSize: 12, cursor: 'pointer', fontWeight: 600,
             }}
           >
@@ -342,7 +347,7 @@ export function SpecGeneratorModal({ onClose }: { onClose: () => void }) {
           </button>
           <button
             onClick={onClose}
-            style={{ background: 'none', border: 'none', color: '#64748b', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
+            style={{ background: 'none', border: 'none', color: p.textMuted, fontSize: 20, cursor: 'pointer', lineHeight: 1 }}
           >
             ×
           </button>
@@ -353,7 +358,7 @@ export function SpecGeneratorModal({ onClose }: { onClose: () => void }) {
           style={{
             flex: 1, overflowY: 'auto', margin: 0,
             padding: 20, fontSize: 12, lineHeight: 1.7,
-            color: '#cbd5e1', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+            color: p.textMuted, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
             fontFamily: 'ui-monospace, monospace',
           }}
         >

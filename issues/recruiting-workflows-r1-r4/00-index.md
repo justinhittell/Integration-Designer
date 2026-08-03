@@ -8,7 +8,7 @@ gh issue create --title "<title>" --body-file issues/recruiting-workflows-r1-r4/
 
 As each is filed, replace its placeholder local ID (`L1`, `L2`, …) with the real issue number in every file that references it under "Blocked by," then delete the placeholder note.
 
-**Source:** `C:\Integration Toolkit\ORC-Recruiting-Workflows-PRD.md` (Draft v0.1). Scope = Phase 1 "Vocabulary" (R1, R2) + Phase 2 "The bridge" (R3, R4's R-CSP-1/2/3/4), per the PRD's own sequencing table. R-CSP-5/6, R5 (validations), R6 (spec generator section), and R7 (journey playback) are out of scope for this pass.
+**Source:** `C:\Integration Toolkit\ORC-Recruiting-Workflows-PRD.md` (Draft v0.1). Scope = Phase 1 "Vocabulary" (R1, R2) + Phase 2 "The bridge" (R3, R4's R-CSP-1/2/3/4), per the PRD's own sequencing table. R-CSP-5/6, R6 (spec generator section), and R7 (journey playback) are out of scope for this pass. (There is no R5 — a recruiting-validation slot that was cut and is not to be built.)
 
 **Locked-in design decisions for this pass** (resolved via session Q&A, override any conflicting PRD "Ideas to vet" language):
 1. `state` is its own `NodeCategory`, not a `capability` variant.

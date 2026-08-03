@@ -9,7 +9,7 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: OrcNode }
   const theme = getTheme(settings.theme);
   const g = theme.group[data.groupType ?? 'other'];
   const isMandatoryPhase = data.groupType === 'phase' && data.recruiting?.mandatory === true;
-  const mandatoryAccent = theme.name === 'redwood' ? '#AE562C' /* Sienna */ : '#f59e0b';
+  const mandatoryAccent = theme.panel.accent;
 
   return (
     <>

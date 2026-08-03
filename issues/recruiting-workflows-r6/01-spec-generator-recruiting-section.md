@@ -2,7 +2,7 @@
 
 **Status:** Done, verified live in Chrome, committed.
 
-**Source:** `C:\Integration Toolkit\ORC-Recruiting-Workflows-PRD.md` §R6. Sequencing phase 3 ("Outputs"), no blockers — unlike R5 (needs rescoping, the V-001–V-006 engine it assumed doesn't exist) and R7 (blocked on "E9 flows," which was never scoped past a PRD mention; not in the E1–E7 roadmap).
+**Source:** `C:\Integration Toolkit\ORC-Recruiting-Workflows-PRD.md` §R6. Sequencing phase 3 ("Outputs"), no blockers — unlike R7 (blocked on "E9 flows," which was never scoped past a PRD mention; not in the E1–E7 roadmap).
 
 ## Scope
 
@@ -16,7 +16,7 @@ Extend `components/SpecGenerator/index.tsx` so a recruiting design's generated M
 
 Both sections render only when the design has at least one `groupType: 'phase'` group present — gates on actual node content, not `Design.mode` (which nothing else in the app reads; see `CLAUDE.md`).
 
-**Deliberately out of scope:** the PRD's sketch also shows an `## Open Questions (includes V-R* warnings)` section. No validation engine exists (R5 removed/never rebuilt), so there's nothing to populate it with — omitted rather than stubbed.
+**Deliberately out of scope:** the PRD's earlier sketch showed an `## Open Questions` section fed by design warnings. No validation engine exists (and none is wanted), so there's nothing to populate it with — omitted rather than stubbed.
 
 ## Implementation
 

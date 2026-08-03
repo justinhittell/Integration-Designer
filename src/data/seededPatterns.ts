@@ -42,7 +42,7 @@ export const SEEDED_PATTERNS: Pattern[] = [
       nodes: [
         { kind: 'SFTP', category: 'system', label: 'Source SFTP', fields: {}, x: 0, y: 0, security: {} },
         { kind: 'OICIntegration', category: 'capability', label: 'OIC Integration', fields: {}, x: 220, y: 0, security: { auth: 'OAuth2-ClientCreds' } },
-        { kind: 'SFTP', category: 'system', label: 'UCM', fields: {}, x: 440, y: 0 },
+        { kind: 'UCM', category: 'system', label: 'UCM', fields: {}, x: 440, y: 0 },
         { kind: 'HDLLoad', category: 'capability', label: 'HDL Load', fields: {}, x: 660, y: 0 },
         { kind: 'OracleFusionHCM', category: 'system', label: 'Oracle Fusion / HCM', fields: {}, x: 880, y: 0 },
       ],

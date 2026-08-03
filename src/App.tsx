@@ -74,7 +74,9 @@ function Canvas() {
   const edges = useStore((s) => s.edges);
   const snapToGrid = useStore((s) => s.snapToGrid);
   const theme = useStore((s) => s.settings.theme);
-  const c = getTheme(theme).canvas;
+  const themeObj = getTheme(theme);
+  const c = themeObj.canvas;
+  const minimapState = themeObj.panel.secondary;
 
   const onNodesChange: OnNodesChange = useStore((s) => s.onNodesChange) as unknown as OnNodesChange;
   const onEdgesChange: OnEdgesChange = useStore((s) => s.onEdgesChange) as unknown as OnEdgesChange;
@@ -236,7 +238,7 @@ function Canvas() {
           nodeColor={(n) =>
             n.type === 'capabilityNode' ? c.minimapCapability :
             n.type === 'groupNode' ? 'transparent' :
-            n.type === 'stateNode' ? '#f59e0b' :
+            n.type === 'stateNode' ? minimapState :
             c.minimapSystem
           }
         />
@@ -260,6 +262,26 @@ export function App() {
         overflow: 'hidden',
       }}
     >
+      <style>{`
+        @keyframes orcNodeIn { from { opacity: 0; transform: translateY(4px) scale(.98); } to { opacity: 1; transform: none; } }
+        .orc-node-surface { animation: orcNodeIn 180ms ease-out both; transition: transform 120ms ease, border-color 120ms ease; }
+        .orc-node-wrap:hover .orc-node-surface { transform: translateY(-1px); }
+        @media (prefers-reduced-motion: reduce) {
+          .orc-node-surface { animation: none; transition: none; }
+        }
+
+        body { background: ${appTheme.canvas.appBg}; color: ${appTheme.panel.text}; }
+        ::-webkit-scrollbar-track { background: ${appTheme.canvas.appBg}; }
+        ::-webkit-scrollbar-thumb { background: ${appTheme.panel.inputBorder}; }
+        ::-webkit-scrollbar-thumb:hover { background: ${appTheme.panel.textMuted}; }
+
+        /* React Flow's control-button icons are fill:currentColor, so they follow
+           inherited text color — pin them to the theme's panel text instead. */
+        .react-flow__controls-button { color: ${appTheme.panel.text}; border-bottom-color: ${appTheme.canvas.controlsBorder}; }
+        .react-flow__controls-button:hover { background: ${appTheme.panel.accentBg}; }
+        .react-flow__controls-button svg { fill: currentColor; }
+      `}</style>
+
       <Toolbar />
 
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden', position: 'relative' }}>

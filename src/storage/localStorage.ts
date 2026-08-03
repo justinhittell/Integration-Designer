@@ -68,11 +68,21 @@ export function initStorage(): {
   let designs = getItem<Design[]>(KEYS.designs, []);
   const patterns = getItem<Pattern[]>(KEYS.patterns, []);
   const defaultSettings: Settings = {
-    theme: 'dark',
+    theme: 'industrial',
     arrowMode: 'snap',
     securityOverlayOn: false,
   };
   const settings = getItem<Settings>(KEYS.settings, defaultSettings);
+  // Pre-rename theme value ("Redwood theme" → "Light Mode"); remap so old saves don't
+  // silently fall back to dark.
+  if ((settings.theme as string) === 'redwood') {
+    settings.theme = 'light';
+  }
+  // Pre-multi-theme value ("dark" → the single old dark theme, now named "industrial");
+  // remap so old saves keep their look instead of falling through to the getTheme() default.
+  if ((settings.theme as string) === 'dark') {
+    settings.theme = 'industrial';
+  }
 
   // Run migration if needed
   if (version == null || parseInt(version) < 2) {
@@ -132,7 +142,7 @@ export function exportAllJson(): string {
     schemaVersion: SCHEMA_VERSION,
     designs: getItem<Design[]>(KEYS.designs, []),
     patterns: getItem<Pattern[]>(KEYS.patterns, []),
-    settings: getItem<Settings>(KEYS.settings, { theme: 'dark', arrowMode: 'snap', securityOverlayOn: false }),
+    settings: getItem<Settings>(KEYS.settings, { theme: 'industrial', arrowMode: 'snap', securityOverlayOn: false }),
   }, null, 2);
 }
 

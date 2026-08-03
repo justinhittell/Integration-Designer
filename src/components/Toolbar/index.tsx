@@ -2,9 +2,10 @@ import { useState, useRef } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { toPng } from 'html-to-image';
 import { useStore } from '../../store';
-import { getTheme } from '../../theme';
+import { getTheme, THEME_LIST } from '../../theme';
 import { exportAllJson, importAllJson } from '../../storage/localStorage';
 import { SpecGeneratorModal } from '../SpecGenerator';
+import { DesignManagerModal } from '../DesignManager';
 
 export function Toolbar() {
   const designs = useStore((s) => s.designs);
@@ -24,11 +25,11 @@ export function Toolbar() {
   const setStorageWarning = useStore((s) => s.setStorageWarning);
   const importDesign = useStore((s) => s.importDesign);
   const instantiatePattern = useStore((s) => s.instantiatePattern);
-  const arrangeAsPipeline = useStore((s) => s.arrangeAsPipeline);
 
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState('');
   const [showSpec, setShowSpec] = useState(false);
+  const [showDesignManager, setShowDesignManager] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rf = useReactFlow();
 
@@ -67,9 +68,6 @@ export function Toolbar() {
     const centerX = (-viewport.x + vpWidth / 2) / viewport.zoom;
     const centerY = (-viewport.y + vpHeight / 2) / viewport.zoom;
     instantiatePattern(pattern, centerX, centerY);
-    // Pattern already ships pre-arranged; re-run arrange so it lands tidy even if
-    // the pattern's raw layout drifts, and so the same button always yields a clean CSP.
-    arrangeAsPipeline();
   };
 
   const handleJsonExport = () => {
@@ -106,10 +104,13 @@ export function Toolbar() {
     e.target.value = '';
   };
 
+  const theme = getTheme(settings.theme);
+  const p = theme.panel;
+
   const btnStyle = (active?: boolean): React.CSSProperties => ({
-    background: active ? '#1e3a5f' : 'none',
-    color: active ? '#7dd3fc' : '#94a3b8',
-    border: `1px solid ${active ? '#0891b2' : '#334155'}`,
+    background: active ? p.accentBg : 'none',
+    color: active ? p.accent : p.textMuted,
+    border: `1px solid ${active ? p.accent : p.inputBorder}`,
     borderRadius: 4,
     padding: '4px 10px',
     fontSize: 11,
@@ -121,13 +122,14 @@ export function Toolbar() {
   return (
     <>
       {showSpec && <SpecGeneratorModal onClose={() => setShowSpec(false)} />}
+      {showDesignManager && <DesignManagerModal onClose={() => setShowDesignManager(false)} />}
       <input ref={fileInputRef} type="file" accept=".json" style={{ display: 'none' }} onChange={handleJsonImport} />
 
       <div
         style={{
           height: 48,
-          background: '#020617',
-          borderBottom: '1px solid #1e293b',
+          background: theme.canvas.appBg,
+          borderBottom: `1px solid ${theme.canvas.controlsBorder}`,
           display: 'flex',
           alignItems: 'center',
           padding: '0 12px',
@@ -137,7 +139,7 @@ export function Toolbar() {
         }}
       >
         {/* Logo */}
-        <div style={{ color: '#0891b2', fontWeight: 800, fontSize: 13, letterSpacing: 1, marginRight: 8, whiteSpace: 'nowrap' }}>
+        <div style={{ color: p.accent, fontWeight: 800, fontSize: 13, letterSpacing: 1, marginRight: 8, whiteSpace: 'nowrap' }}>
           ORC Studio
         </div>
 
@@ -145,7 +147,7 @@ export function Toolbar() {
         {designs.length > 1 && (
           <select
             style={{
-              background: '#0f172a', color: '#94a3b8', border: '1px solid #334155',
+              background: theme.canvas.controlsBg, color: p.textMuted, border: `1px solid ${p.inputBorder}`,
               borderRadius: 4, padding: '4px 6px', fontSize: 11, cursor: 'pointer',
             }}
             value={activeDesignId}
@@ -162,7 +164,7 @@ export function Toolbar() {
           <input
             autoFocus
             style={{
-              background: '#1e293b', color: '#e2e8f0', border: '1px solid #0891b2',
+              background: p.inputBg, color: p.text, border: `1px solid ${p.accent}`,
               borderRadius: 4, padding: '4px 8px', fontSize: 13, fontWeight: 600, width: 220,
             }}
             value={nameValue}
@@ -174,7 +176,7 @@ export function Toolbar() {
           <button
             onClick={handleNameClick}
             style={{
-              background: 'none', color: '#e2e8f0', border: 'none',
+              background: 'none', color: p.text, border: 'none',
               fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '4px 4px',
             }}
             title="Click to rename"
@@ -187,7 +189,7 @@ export function Toolbar() {
 
         {storageWarning && (
           <span
-            style={{ background: '#78350f', color: '#fcd34d', borderRadius: 4, padding: '2px 8px', fontSize: 11, cursor: 'pointer' }}
+            style={{ background: p.accentBg, color: p.warn, borderRadius: 4, padding: '2px 8px', fontSize: 11, cursor: 'pointer' }}
             onClick={() => { handleJsonExport(); setStorageWarning(false); }}
             title="Click to export JSON backup"
           >
@@ -196,14 +198,14 @@ export function Toolbar() {
         )}
 
         <button style={btnStyle()} onClick={createDesign}>+ New</button>
+        <button style={btnStyle()} onClick={() => setShowDesignManager(true)} title="Manage designs — open or delete old ones">
+          🗂 Manage Designs
+        </button>
         <button style={btnStyle()} onClick={() => setPatternDrawerOpen(!patternDrawerOpen)}>
           📚 Patterns
         </button>
         <button style={btnStyle()} onClick={handleInsertStandardCsp} title="Instantiate the standard 5-phase recruiting CSP, pre-arranged">
           🧩 Insert Standard CSP
-        </button>
-        <button style={btnStyle()} onClick={arrangeAsPipeline} title="Re-tidy phase lanes and their states into a left-to-right pipeline">
-          📐 Arrange as Pipeline
         </button>
         <button
           style={btnStyle(snapToGrid)}
@@ -212,13 +214,19 @@ export function Toolbar() {
         >
           {snapToGrid ? '⊞ Snap On' : '⊠ Snap Off'}
         </button>
-        <button
-          style={btnStyle(settings.theme === 'redwood')}
-          onClick={() => updateSettings({ theme: settings.theme === 'redwood' ? 'dark' : 'redwood' })}
-          title="Toggle Oracle Redwood theme"
+        <select
+          value={settings.theme}
+          onChange={(e) => updateSettings({ theme: e.target.value as typeof settings.theme })}
+          title="Theme"
+          style={{
+            background: p.accentBg, color: p.accent, border: `1px solid ${p.accent}`,
+            borderRadius: 4, padding: '4px 8px', fontSize: 11, fontWeight: 700, cursor: 'pointer',
+          }}
         >
-          🎨 Redwood
-        </button>
+          {THEME_LIST.map((t) => (
+            <option key={t.id} value={t.id}>{t.label}</option>
+          ))}
+        </select>
         <button
           style={btnStyle(settings.securityOverlayOn)}
           onClick={() => updateSettings({ securityOverlayOn: !settings.securityOverlayOn })}
@@ -231,7 +239,7 @@ export function Toolbar() {
         <button style={btnStyle()} onClick={handleJsonExport}>Export JSON</button>
         <button style={btnStyle()} onClick={() => fileInputRef.current?.click()}>Import JSON</button>
         <button
-          style={{ ...btnStyle(), background: '#1e3a5f', color: '#7dd3fc', border: '1px solid #0891b2', fontWeight: 700 }}
+          style={{ ...btnStyle(), background: p.accentBg, color: p.accent, border: `1px solid ${p.accent}`, fontWeight: 700 }}
           onClick={() => setShowSpec(true)}
         >
           Generate Spec

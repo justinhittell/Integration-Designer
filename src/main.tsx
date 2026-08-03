@@ -3,15 +3,16 @@ import { createRoot } from 'react-dom/client';
 import { ReactFlowProvider } from '@xyflow/react';
 import { App } from './App';
 
-// Global styles
+// Global styles — theme-neutral only. Anything color-bearing (body bg/text,
+// scrollbars, React Flow control icons) is emitted from App.tsx instead so it
+// tracks the active theme; hardcoding it here left the light theme with
+// near-white control icons on a near-white surface.
 const style = document.createElement('style');
 style.textContent = `
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #0a0f1e; color: #e2e8f0; font-family: system-ui, sans-serif; }
+  body { font-family: system-ui, sans-serif; }
   ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: #0f172a; }
-  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  ::-webkit-scrollbar-thumb { border-radius: 3px; }
   .react-flow__edge-path { cursor: pointer; }
 `;
 document.head.appendChild(style);

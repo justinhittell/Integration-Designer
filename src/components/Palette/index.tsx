@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { NodeCategory, GroupType } from '../../types';
+import { useStore } from '../../store';
+import { getTheme, type Theme } from '../../theme';
 
 export interface PaletteItem {
   kind: string;
@@ -26,6 +28,7 @@ const SYSTEM_NODES: PaletteItem[] = [
   { kind: 'Beamery', label: 'Beamery', category: 'system' },
   { kind: 'Workday', label: 'Workday', category: 'system' },
   { kind: 'SFTP', label: 'SFTP', category: 'system' },
+  { kind: 'UCM', label: 'UCM', category: 'system' },
   { kind: 'OnboardingSystem', label: 'Onboarding System', category: 'system' },
   { kind: 'OICPlatform', label: 'OIC (Platform)', category: 'system' },
   { kind: 'MuleSoft', label: 'MuleSoft', category: 'system' },
@@ -85,39 +88,61 @@ function onPaletteItemDragStart(e: React.DragEvent, item: PaletteItem) {
   e.dataTransfer.effectAllowed = 'move';
 }
 
-function paletteItemStyle(item: PaletteItem, color: string): React.CSSProperties {
-  return {
-    background: color,
-    border: `1px ${item.category === 'group' ? 'dashed' : 'solid'} ${
-      item.category === 'capability' ? '#0891b2' : item.category === 'system' ? '#7c3aed' : item.category === 'state' ? '#f59e0b' : '#64748b'
-    }`,
-    borderRadius: item.category === 'capability' ? 8 : item.category === 'system' ? 4 : item.category === 'state' ? 999 : 6,
-    padding: '6px 10px',
-    fontSize: 12,
-    color: item.category === 'capability' ? '#e0f2fe' : item.category === 'system' ? '#ede9fe' : item.category === 'state' ? '#fef3c7' : '#cbd5e1',
-    cursor: 'grab',
-    userSelect: 'none',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  };
+type ChipColors = { bg: string; border: string; text: string; dot?: string };
+
+// Palette chips fully follow theme tokens (no hardcoded palette references) so
+// they work identically across all four themes. Leaf categories (capability/
+// system/state) get a small status dot matching their canvas node's accent;
+// group chips keep a plain dashed rounded-rect (container metaphor).
+function chipColors(item: PaletteItem, theme: Theme): ChipColors {
+  switch (item.category) {
+    case 'capability':
+      return { bg: theme.capability.bg, border: theme.capability.border, text: theme.capability.text, dot: theme.capability.kindText };
+    case 'system':
+      return { bg: theme.system.bg, border: theme.system.border, text: theme.system.text, dot: theme.system.kindText };
+    case 'state':
+      return { bg: theme.canvas.controlsBg, border: theme.state.selected, text: theme.state.selected, dot: theme.state.selected };
+    case 'group':
+    default:
+      return { bg: theme.canvas.controlsBg, border: theme.canvas.controlsBorder, text: theme.panel.textMuted };
+  }
 }
 
-function PaletteItemChip({ item, color }: { item: PaletteItem; color: string }) {
+function PaletteItemChip({ item, theme }: { item: PaletteItem; theme: Theme }) {
+  const c = chipColors(item, theme);
+  const isLeaf = item.category !== 'group';
   return (
     <div
       draggable
       onDragStart={(e) => onPaletteItemDragStart(e, item)}
-      style={paletteItemStyle(item, color)}
       title={`Drag to add: ${item.label}`}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        background: c.bg,
+        border: `1px ${item.category === 'group' ? 'dashed' : 'solid'} ${c.border}`,
+        borderRadius: item.category === 'capability' ? 8 : item.category === 'system' ? 4 : item.category === 'state' ? 999 : 6,
+        padding: '6px 10px',
+        fontSize: 12,
+        fontFamily: theme.fontFamily,
+        color: c.text,
+        cursor: 'grab',
+        userSelect: 'none',
+        whiteSpace: 'nowrap',
+      }}
     >
-      {item.label}
+      {isLeaf && c.dot && (
+        <span style={{ width: 6, height: 6, borderRadius: '50%', background: c.dot, flexShrink: 0 }} />
+      )}
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.label}</span>
     </div>
   );
 }
 
-function PaletteSection({ title, items, color, defaultCollapsed }: { title: string; items: PaletteItem[]; color: string; defaultCollapsed?: boolean }) {
+function PaletteSection({ title, items, theme, defaultCollapsed }: { title: string; items: PaletteItem[]; theme: Theme; defaultCollapsed?: boolean }) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed ?? false);
+  const headerColor = theme.panel.textMuted;
 
   return (
     <div style={{ marginBottom: 12 }}>
@@ -127,7 +152,7 @@ function PaletteSection({ title, items, color, defaultCollapsed }: { title: stri
           width: '100%',
           background: 'none',
           border: 'none',
-          color: '#94a3b8',
+          color: headerColor,
           fontSize: 11,
           fontWeight: 700,
           textTransform: 'uppercase',
@@ -146,7 +171,7 @@ function PaletteSection({ title, items, color, defaultCollapsed }: { title: stri
       {!collapsed && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
           {items.map((item) => (
-            <PaletteItemChip key={`${item.kind}-${item.label}`} item={item} color={color} />
+            <PaletteItemChip key={`${item.kind}-${item.label}`} item={item} theme={theme} />
           ))}
         </div>
       )}
@@ -158,8 +183,10 @@ function PaletteSection({ title, items, color, defaultCollapsed }: { title: stri
 // later "Recruiting systems") under a single collapse toggle, per the PRD's
 // locked-in decision that this section is always visible but collapsed by
 // default — independent of `design.mode`.
-function RecruitingPaletteSection({ subsections }: { subsections: { label: string; items: PaletteItem[]; color: string }[] }) {
+function RecruitingPaletteSection({ subsections, theme }: { subsections: { label: string; items: PaletteItem[] }[]; theme: Theme }) {
   const [collapsed, setCollapsed] = useState(true);
+  const headerColor = theme.panel.textMuted;
+  const subLabelColor = theme.panel.textMuted;
 
   return (
     <div style={{ marginBottom: 12 }}>
@@ -169,7 +196,7 @@ function RecruitingPaletteSection({ subsections }: { subsections: { label: strin
           width: '100%',
           background: 'none',
           border: 'none',
-          color: '#94a3b8',
+          color: headerColor,
           fontSize: 11,
           fontWeight: 700,
           textTransform: 'uppercase',
@@ -189,12 +216,12 @@ function RecruitingPaletteSection({ subsections }: { subsections: { label: strin
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
           {subsections.map((sub) => (
             <div key={sub.label}>
-              <div style={{ color: '#64748b', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
+              <div style={{ color: subLabelColor, fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
                 {sub.label}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {sub.items.map((item) => (
-                  <PaletteItemChip key={`${item.kind}-${item.label}`} item={item} color={sub.color} />
+                  <PaletteItemChip key={`${item.kind}-${item.label}`} item={item} theme={theme} />
                 ))}
               </div>
             </div>
@@ -206,31 +233,36 @@ function RecruitingPaletteSection({ subsections }: { subsections: { label: strin
 }
 
 export function Palette() {
+  const themeName = useStore((s) => s.settings.theme);
+  const theme = getTheme(themeName);
+  const mutedText = theme.panel.textMuted;
+
   return (
     <div
       style={{
         width: 180,
         minWidth: 180,
-        background: '#0f172a',
-        borderRight: '1px solid #1e293b',
+        background: theme.canvas.controlsBg,
+        borderRight: `1px solid ${theme.canvas.controlsBorder}`,
         padding: 12,
         overflowY: 'auto',
         display: 'flex',
         flexDirection: 'column',
       }}
     >
-      <div style={{ color: '#64748b', fontSize: 11, marginBottom: 10, fontWeight: 600 }}>
+      <div style={{ color: mutedText, fontSize: 11, marginBottom: 10, fontWeight: 600 }}>
         Drag nodes onto canvas
       </div>
-      <PaletteSection title="Capabilities" items={CAPABILITY_NODES} color="#164e63" />
-      <PaletteSection title="Systems" items={SYSTEM_NODES} color="#2e1065" />
-      <PaletteSection title="Groups — Logical" items={LOGICAL_GROUP_NODES} color="#1e293b" />
-      <PaletteSection title="Groups — Physical" items={PHYSICAL_GROUP_NODES} color="#1e293b" />
+      <PaletteSection title="Capabilities" items={CAPABILITY_NODES} theme={theme} />
+      <PaletteSection title="Systems" items={SYSTEM_NODES} theme={theme} />
+      <PaletteSection title="Groups — Logical" items={LOGICAL_GROUP_NODES} theme={theme} />
+      <PaletteSection title="Groups — Physical" items={PHYSICAL_GROUP_NODES} theme={theme} />
       <RecruitingPaletteSection
+        theme={theme}
         subsections={[
-          { label: 'CSP', items: RECRUITING_CSP_NODES, color: '#1a2942' },
-          { label: 'Recruiting Systems', items: RECRUITING_SYSTEM_NODES, color: '#2e1065' },
-          { label: 'Context', items: RECRUITING_CONTEXT_NODES, color: '#2e1065' },
+          { label: 'CSP', items: RECRUITING_CSP_NODES },
+          { label: 'Recruiting Systems', items: RECRUITING_SYSTEM_NODES },
+          { label: 'Context', items: RECRUITING_CONTEXT_NODES },
         ]}
       />
     </div>

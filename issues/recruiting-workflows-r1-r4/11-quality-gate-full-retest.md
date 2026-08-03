@@ -17,7 +17,7 @@ Nothing new — final gate closing out the R1–R4 issue set. Run through, live,
 - [ ] No console errors or warnings across the whole session.
 - [ ] Given the new node category + pattern-containment change, do a **second-pass review** of the store's `instantiatePattern`/reparenting logic specifically (per the PRD's own recommendation) — either a fresh read-through or a second reviewer, not just the implementer's own check.
 
-If anything fails, fix it before considering R1–R4 done. This is the last checkpoint before R5/R6/R7 (validations, spec section, journey playback) could reasonably start in a future pass.
+If anything fails, fix it before considering R1–R4 done. This is the last checkpoint before R6/R7 (spec section, journey playback) could reasonably start in a future pass. (There is no R5 — a recruiting-validation slot that was cut; do not build validations.)
 
 ## Blocked by
 

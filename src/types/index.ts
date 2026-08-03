@@ -31,6 +31,7 @@ export type GroupType =
 export interface NodeSecurity extends Record<string, unknown> {
   auth?: AuthMethod;
   identityDomain?: string;
+  serviceAccount?: string;
   roles?: string[];
 }
 
@@ -137,7 +138,7 @@ export interface Pattern {
 
 
 export interface Settings {
-  theme: 'dark' | 'light' | 'redwood';
+  theme: 'light' | 'industrial' | 'slate' | 'mono';
   arrowMode: 'snap' | 'free';
   securityOverlayOn: boolean;
 }

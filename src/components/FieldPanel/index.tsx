@@ -1,4 +1,5 @@
 import { useStore } from '../../store';
+import { getTheme, type Theme } from '../../theme';
 import type { AuthMethod, Transport, Encryption, KeyDirection, WireIntent, RecruitingMeta, RecruitingAction, RecruitingActionType, OrcNode } from '../../types';
 
 const AUTH_OPTIONS: AuthMethod[] = ['OAuth2-ClientCreds', 'OAuth2-3legged', 'JWT-UserAssertion', 'SAML', 'Basic', 'APIKey', 'None'];
@@ -17,45 +18,52 @@ const INTEGRATION_ACTION_TYPES = new Set<RecruitingActionType>([
 ]);
 const EVENT_OPTIONS: RecruitingAction['event'][] = ['onEnter', 'onLeave', 'onEvent'];
 
-function Label({ text }: { text: string }) {
+function Label({ text, theme }: { text: string; theme: Theme }) {
   return (
-    <label style={{ display: 'block', fontSize: 11, color: '#64748b', marginBottom: 3, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+    <label style={{ display: 'block', fontSize: 11, color: theme.panel.textMuted, marginBottom: 3, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
       {text}
     </label>
   );
 }
 
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  background: '#1e293b',
-  border: '1px solid #334155',
-  borderRadius: 4,
-  color: '#e2e8f0',
-  padding: '5px 8px',
-  fontSize: 12,
-  boxSizing: 'border-box',
-  marginBottom: 10,
-};
+function inputStyle(theme: Theme): React.CSSProperties {
+  return {
+    width: '100%',
+    background: theme.panel.inputBg,
+    border: `1px solid ${theme.panel.inputBorder}`,
+    borderRadius: 4,
+    color: theme.panel.text,
+    padding: '5px 8px',
+    fontSize: 12,
+    boxSizing: 'border-box',
+    marginBottom: 10,
+  };
+}
 
-const sectionStyle: React.CSSProperties = {
-  borderTop: '1px solid #1e293b',
-  marginTop: 12,
-  paddingTop: 10,
-};
+function sectionStyle(theme: Theme): React.CSSProperties {
+  return {
+    borderTop: `1px solid ${theme.canvas.controlsBorder}`,
+    marginTop: 12,
+    paddingTop: 10,
+  };
+}
 
 function FieldRow({ children }: { children: React.ReactNode }) {
   return <div style={{ marginBottom: 10 }}>{children}</div>;
 }
 
-const smallSelectStyle: React.CSSProperties = { ...inputStyle, marginBottom: 6, fontSize: 11 };
+function smallSelectStyle(theme: Theme): React.CSSProperties {
+  return { ...inputStyle(theme), marginBottom: 6, fontSize: 11 };
+}
 
 // Pure CRUD over RecruitingAction[] — no canvas rendering here (badges/trigger
 // wires are a later slice); persists via the same updateNodeData path as any
 // other node field, one level deeper into `recruiting.actions`.
-function ActionsEditor({ actions, targetOptions, onChange }: {
+function ActionsEditor({ actions, targetOptions, onChange, theme }: {
   actions: RecruitingAction[];
   targetOptions: OrcNode[];
   onChange: (actions: RecruitingAction[]) => void;
+  theme: Theme;
 }) {
   const updateAction = (idx: number, patch: Partial<RecruitingAction>) => {
     onChange(actions.map((a, i) => (i === idx ? { ...a, ...patch } : a)));
@@ -66,19 +74,20 @@ function ActionsEditor({ actions, targetOptions, onChange }: {
   const addAction = () => {
     onChange([...actions, { id: crypto.randomUUID(), type: 'move', event: 'onEnter' }]);
   };
+  const small = smallSelectStyle(theme);
 
   return (
     <div>
       {actions.length === 0 && (
-        <div style={{ color: '#475569', fontSize: 11, marginBottom: 8 }}>No actions yet.</div>
+        <div style={{ color: theme.panel.textFaint, fontSize: 11, marginBottom: 8 }}>No actions yet.</div>
       )}
       {actions.map((a, idx) => {
         const needsTarget = INTEGRATION_ACTION_TYPES.has(a.type);
         return (
-          <div key={a.id} style={{ border: '1px solid #334155', borderRadius: 4, padding: 8, marginBottom: 8 }}>
+          <div key={a.id} style={{ border: `1px solid ${theme.panel.inputBorder}`, borderRadius: 4, padding: 8, marginBottom: 8 }}>
             <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', marginBottom: 6 }}>
               <select
-                style={{ ...smallSelectStyle, marginBottom: 0, flex: 1 }}
+                style={{ ...small, marginBottom: 0, flex: 1 }}
                 value={a.type}
                 onChange={(e) => updateAction(idx, { type: e.target.value as RecruitingActionType })}
               >
@@ -87,14 +96,14 @@ function ActionsEditor({ actions, targetOptions, onChange }: {
               <button
                 onClick={() => removeAction(idx)}
                 title="Remove action"
-                style={{ background: 'none', border: '1px solid #334155', borderRadius: 4, color: '#f87171', cursor: 'pointer', padding: '4px 8px', fontSize: 11 }}
+                style={{ background: 'none', border: `1px solid ${theme.panel.inputBorder}`, borderRadius: 4, color: theme.panel.danger, cursor: 'pointer', padding: '4px 8px', fontSize: 11 }}
               >
                 ✕
               </button>
             </div>
 
             <select
-              style={smallSelectStyle}
+              style={small}
               value={a.event}
               onChange={(e) => updateAction(idx, { event: e.target.value as RecruitingAction['event'] })}
             >
@@ -102,7 +111,7 @@ function ActionsEditor({ actions, targetOptions, onChange }: {
             </select>
 
             <input
-              style={smallSelectStyle}
+              style={small}
               placeholder="Condition (optional, e.g. if country = US)"
               value={a.condition ?? ''}
               onChange={(e) => updateAction(idx, { condition: e.target.value || undefined })}
@@ -110,7 +119,7 @@ function ActionsEditor({ actions, targetOptions, onChange }: {
 
             {needsTarget && (
               <select
-                style={{ ...smallSelectStyle, marginBottom: 0 }}
+                style={{ ...small, marginBottom: 0 }}
                 value={a.targetNodeId ?? ''}
                 onChange={(e) => updateAction(idx, { targetNodeId: e.target.value || undefined })}
               >
@@ -123,7 +132,7 @@ function ActionsEditor({ actions, targetOptions, onChange }: {
       })}
       <button
         onClick={addAction}
-        style={{ background: 'none', border: '1px dashed #334155', borderRadius: 4, color: '#94a3b8', cursor: 'pointer', padding: '6px 10px', fontSize: 11, width: '100%' }}
+        style={{ background: 'none', border: `1px dashed ${theme.panel.inputBorder}`, borderRadius: 4, color: theme.panel.textMuted, cursor: 'pointer', padding: '6px 10px', fontSize: 11, width: '100%' }}
       >
         + Add Action
       </button>
@@ -131,19 +140,20 @@ function ActionsEditor({ actions, targetOptions, onChange }: {
   );
 }
 
-function NodeFields({ kind, fields, onField }: { kind: string; fields: Record<string, unknown>; onField: (key: string, val: unknown) => void }) {
+function NodeFields({ kind, fields, onField, theme }: { kind: string; fields: Record<string, unknown>; onField: (key: string, val: unknown) => void; theme: Theme }) {
   const f = (key: string) => (fields[key] as string) ?? '';
   const fb = (key: string) => (fields[key] as boolean) ?? false;
+  const input = inputStyle(theme);
 
   switch (kind) {
     case 'ATOMFeed':
       return (
         <>
-          <FieldRow><Label text="Poll Frequency" /><input style={inputStyle} value={f('pollFrequency')} onChange={e => onField('pollFrequency', e.target.value)} /></FieldRow>
-          <FieldRow><Label text="Watermark Field" /><input style={inputStyle} value={f('watermarkField')} onChange={e => onField('watermarkField', e.target.value)} /></FieldRow>
-          <FieldRow><Label text="Feed URL (optional)" /><input style={inputStyle} value={f('feedURL')} onChange={e => onField('feedURL', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Poll Frequency" theme={theme} /><input style={input} value={f('pollFrequency')} onChange={e => onField('pollFrequency', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Watermark Field" theme={theme} /><input style={input} value={f('watermarkField')} onChange={e => onField('watermarkField', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Feed URL (optional)" theme={theme} /><input style={input} value={f('feedURL')} onChange={e => onField('feedURL', e.target.value)} /></FieldRow>
           <FieldRow>
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center', color: '#e2e8f0', fontSize: 12, cursor: 'pointer' }}>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', color: theme.panel.text, fontSize: 12, cursor: 'pointer' }}>
               <input type="checkbox" checked={fb('pagingHandled')} onChange={e => onField('pagingHandled', e.target.checked)} />
               Paging Handled
             </label>
@@ -153,17 +163,17 @@ function NodeFields({ kind, fields, onField }: { kind: string; fields: Record<st
     case 'HCMExtract':
       return (
         <>
-          <FieldRow><Label text="Schedule (cron/time)" /><input style={inputStyle} value={f('schedule')} onChange={e => onField('schedule', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Schedule (cron/time)" theme={theme} /><input style={input} value={f('schedule')} onChange={e => onField('schedule', e.target.value)} /></FieldRow>
           <FieldRow>
-            <Label text="Direction" />
-            <select style={inputStyle} value={f('direction') || 'outbound'} onChange={e => onField('direction', e.target.value)}>
+            <Label text="Direction" theme={theme} />
+            <select style={input} value={f('direction') || 'outbound'} onChange={e => onField('direction', e.target.value)}>
               <option value="outbound">Outbound</option>
             </select>
           </FieldRow>
-          <FieldRow><Label text="Delta Filter (changed-since)" /><input style={inputStyle} value={f('deltaFilter')} onChange={e => onField('deltaFilter', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Delta Filter (changed-since)" theme={theme} /><input style={input} value={f('deltaFilter')} onChange={e => onField('deltaFilter', e.target.value)} /></FieldRow>
           <FieldRow>
-            <Label text="Delivery" />
-            <select style={inputStyle} value={f('delivery')} onChange={e => onField('delivery', e.target.value)}>
+            <Label text="Delivery" theme={theme} />
+            <select style={input} value={f('delivery')} onChange={e => onField('delivery', e.target.value)}>
               <option value="">Select...</option>
               <option value="SFTP">SFTP</option>
               <option value="UCM">UCM</option>
@@ -175,53 +185,53 @@ function NodeFields({ kind, fields, onField }: { kind: string; fields: Record<st
       return (
         <>
           <FieldRow>
-            <Label text="Output Format" />
-            <select style={inputStyle} value={f('outputFormat')} onChange={e => onField('outputFormat', e.target.value)}>
+            <Label text="Output Format" theme={theme} />
+            <select style={input} value={f('outputFormat')} onChange={e => onField('outputFormat', e.target.value)}>
               <option value="">Select...</option>
               <option value="CSV">CSV</option>
               <option value="XML">XML</option>
               <option value="Excel">Excel</option>
             </select>
           </FieldRow>
-          <FieldRow><Label text="Report Path" /><input style={inputStyle} value={f('reportPath')} onChange={e => onField('reportPath', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Report Path" theme={theme} /><input style={input} value={f('reportPath')} onChange={e => onField('reportPath', e.target.value)} /></FieldRow>
         </>
       );
     case 'OICIntegration':
       return (
         <>
-          <FieldRow><Label text="Integration Name" /><input style={inputStyle} value={f('integrationName')} onChange={e => onField('integrationName', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Integration Name" theme={theme} /><input style={input} value={f('integrationName')} onChange={e => onField('integrationName', e.target.value)} /></FieldRow>
           <FieldRow>
-            <Label text="Trigger Type" />
-            <select style={inputStyle} value={f('triggerType')} onChange={e => onField('triggerType', e.target.value)}>
+            <Label text="Trigger Type" theme={theme} />
+            <select style={input} value={f('triggerType')} onChange={e => onField('triggerType', e.target.value)}>
               <option value="">Select...</option>
               <option value="scheduled">Scheduled</option>
               <option value="event">Event</option>
               <option value="REST">REST</option>
             </select>
           </FieldRow>
-          <FieldRow><Label text="Version" /><input style={inputStyle} value={f('version')} onChange={e => onField('version', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Version" theme={theme} /><input style={input} value={f('version')} onChange={e => onField('version', e.target.value)} /></FieldRow>
         </>
       );
     case 'HDLLoad':
       return (
         <>
-          <FieldRow><Label text="File Format (.dat)" /><input style={inputStyle} value={f('fileFormat')} onChange={e => onField('fileFormat', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="File Format (.dat)" theme={theme} /><input style={input} value={f('fileFormat')} onChange={e => onField('fileFormat', e.target.value)} /></FieldRow>
           <FieldRow>
-            <Label text="Load Mode" />
-            <select style={inputStyle} value={f('loadMode')} onChange={e => onField('loadMode', e.target.value)}>
+            <Label text="Load Mode" theme={theme} />
+            <select style={input} value={f('loadMode')} onChange={e => onField('loadMode', e.target.value)}>
               <option value="">Select...</option>
               <option value="Full">Full</option>
               <option value="Incremental">Incremental</option>
             </select>
           </FieldRow>
-          <FieldRow><Label text="Source Key" /><input style={inputStyle} value={f('sourceKey')} onChange={e => onField('sourceKey', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Source Key" theme={theme} /><input style={input} value={f('sourceKey')} onChange={e => onField('sourceKey', e.target.value)} /></FieldRow>
         </>
       );
     case 'BusinessEvent':
       return (
         <>
-          <FieldRow><Label text="Event Name (e.g. OfferAccepted)" /><input style={inputStyle} value={f('eventName')} onChange={e => onField('eventName', e.target.value)} /></FieldRow>
-          <FieldRow><Label text="Object Type" /><input style={inputStyle} value={f('objectType')} onChange={e => onField('objectType', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Event Name (e.g. OfferAccepted)" theme={theme} /><input style={input} value={f('eventName')} onChange={e => onField('eventName', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Object Type" theme={theme} /><input style={input} value={f('objectType')} onChange={e => onField('objectType', e.target.value)} /></FieldRow>
         </>
       );
     case 'RESTAPICall': {
@@ -229,20 +239,20 @@ function NodeFields({ kind, fields, onField }: { kind: string; fields: Record<st
       return (
         <>
           <FieldRow>
-            <Label text="Method" />
-            <select style={inputStyle} value={f('method')} onChange={e => onField('method', e.target.value)}>
+            <Label text="Method" theme={theme} />
+            <select style={input} value={f('method')} onChange={e => onField('method', e.target.value)}>
               <option value="">Select...</option>
               <option value="GET">GET</option>
               <option value="POST">POST</option>
               <option value="PATCH">PATCH</option>
             </select>
           </FieldRow>
-          <FieldRow><Label text="Endpoint Path" /><input style={inputStyle} value={f('endpointPath')} onChange={e => onField('endpointPath', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Endpoint Path" theme={theme} /><input style={input} value={f('endpointPath')} onChange={e => onField('endpointPath', e.target.value)} /></FieldRow>
           <FieldRow>
-            <Label text="REST Version" />
-            <input style={inputStyle} value={f('restVersion')} onChange={e => onField('restVersion', e.target.value)} />
+            <Label text="REST Version" theme={theme} />
+            <input style={input} value={f('restVersion')} onChange={e => onField('restVersion', e.target.value)} />
             {hasLatest && (
-              <div style={{ color: '#fbbf24', fontSize: 11, marginTop: -6, marginBottom: 8 }}>
+              <div style={{ color: theme.panel.warn, fontSize: 11, marginTop: -6, marginBottom: 8 }}>
                 ⚠️ /latest is unpinned — pin a specific version for prod.
               </div>
             )}
@@ -252,16 +262,16 @@ function NodeFields({ kind, fields, onField }: { kind: string; fields: Record<st
     }
     case 'SOAPService':
       return (
-        <FieldRow><Label text="WSDL Operation" /><input style={inputStyle} value={f('wsdlOperation')} onChange={e => onField('wsdlOperation', e.target.value)} /></FieldRow>
+        <FieldRow><Label text="WSDL Operation" theme={theme} /><input style={input} value={f('wsdlOperation')} onChange={e => onField('wsdlOperation', e.target.value)} /></FieldRow>
       );
     default:
       // System nodes
       return (
         <>
-          <FieldRow><Label text="Display Name" /><input style={inputStyle} value={f('displayName')} onChange={e => onField('displayName', e.target.value)} /></FieldRow>
+          <FieldRow><Label text="Display Name" theme={theme} /><input style={input} value={f('displayName')} onChange={e => onField('displayName', e.target.value)} /></FieldRow>
           <FieldRow>
-            <Label text="Environment" />
-            <select style={inputStyle} value={f('environment')} onChange={e => onField('environment', e.target.value)}>
+            <Label text="Environment" theme={theme} />
+            <select style={input} value={f('environment')} onChange={e => onField('environment', e.target.value)}>
               <option value="">Select...</option>
               <option value="PROD">PROD</option>
               <option value="UAT">UAT</option>
@@ -269,8 +279,8 @@ function NodeFields({ kind, fields, onField }: { kind: string; fields: Record<st
             </select>
           </FieldRow>
           <FieldRow>
-            <Label text="Notes" />
-            <textarea style={{ ...inputStyle, minHeight: 60, resize: 'vertical' }} value={f('notes')} onChange={e => onField('notes', e.target.value)} />
+            <Label text="Notes" theme={theme} />
+            <textarea style={{ ...input, minHeight: 60, resize: 'vertical' }} value={f('notes')} onChange={e => onField('notes', e.target.value)} />
           </FieldRow>
         </>
       );
@@ -287,6 +297,10 @@ export function FieldPanel() {
   const updateStateActions = useStore((s) => s.updateStateActions);
   const updateEdgeData = useStore((s) => s.updateEdgeData);
   const updateEdgeSecurity = useStore((s) => s.updateEdgeSecurity);
+  const themeName = useStore((s) => s.settings.theme);
+  const theme = getTheme(themeName);
+  const input = inputStyle(theme);
+  const section = sectionStyle(theme);
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
   const selectedEdge = edges.find((e) => e.id === selectedEdgeId);
@@ -297,10 +311,10 @@ export function FieldPanel() {
         style={{
           width: 240,
           minWidth: 240,
-          background: '#0f172a',
-          borderLeft: '1px solid #1e293b',
+          background: theme.canvas.controlsBg,
+          borderLeft: `1px solid ${theme.canvas.controlsBorder}`,
           padding: 16,
-          color: '#475569',
+          color: theme.panel.textFaint,
           fontSize: 12,
           display: 'flex',
           alignItems: 'center',
@@ -321,22 +335,22 @@ export function FieldPanel() {
         style={{
           width: 240,
           minWidth: 240,
-          background: '#0f172a',
-          borderLeft: '1px solid #1e293b',
+          background: theme.canvas.controlsBg,
+          borderLeft: `1px solid ${theme.canvas.controlsBorder}`,
           padding: 16,
           overflowY: 'auto',
           fontSize: 12,
-          color: '#e2e8f0',
+          color: theme.panel.text,
           fontFamily: 'system-ui, sans-serif',
         }}
       >
         <div style={{ marginBottom: 12 }}>
-          <div style={{ color: '#64748b', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
+          <div style={{ color: theme.panel.textMuted, fontSize: 10, fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
             {d.category} / {d.kind}
           </div>
-          <Label text="Label" />
+          <Label text="Label" theme={theme} />
           <input
-            style={inputStyle}
+            style={input}
             value={d.label}
             onChange={(e) => updateNodeData(d.id, { label: e.target.value })}
           />
@@ -346,18 +360,19 @@ export function FieldPanel() {
           kind={d.kind}
           fields={d.fields}
           onField={(key, val) => updateNodeData(d.id, { fields: { ...d.fields, [key]: val } })}
+          theme={theme}
         />
 
         {d.category === 'state' && (
-          <div style={sectionStyle}>
-            <div style={{ color: '#f59e0b', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+          <div style={section}>
+            <div style={{ color: theme.panel.warn, fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
               Recruiting
             </div>
 
             <FieldRow>
-              <Label text="State Type" />
+              <Label text="State Type" theme={theme} />
               <select
-                style={inputStyle}
+                style={input}
                 value={d.recruiting?.stateType ?? ''}
                 onChange={(e) =>
                   updateNodeData(d.id, {
@@ -370,28 +385,29 @@ export function FieldPanel() {
               </select>
             </FieldRow>
 
-            <Label text="Actions" />
+            <Label text="Actions" theme={theme} />
             <ActionsEditor
               actions={d.recruiting?.actions ?? []}
               targetOptions={nodes
                 .filter((n) => n.id !== d.id && (n.data.category === 'capability' || n.data.category === 'system'))
                 .map((n) => n.data)}
               onChange={(actions) => updateStateActions(d.id, actions)}
+              theme={theme}
             />
           </div>
         )}
 
         {d.category === 'group' && d.groupType === 'phase' && (
-          <div style={sectionStyle}>
-            <div style={{ color: '#f59e0b', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+          <div style={section}>
+            <div style={{ color: theme.panel.warn, fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
               Recruiting
             </div>
 
             <FieldRow>
-              <Label text="Phase Order" />
+              <Label text="Phase Order" theme={theme} />
               <input
                 type="number"
-                style={inputStyle}
+                style={input}
                 value={d.recruiting?.phaseOrder ?? ''}
                 onChange={(e) =>
                   updateNodeData(d.id, {
@@ -402,7 +418,7 @@ export function FieldPanel() {
             </FieldRow>
 
             <FieldRow>
-              <label style={{ display: 'flex', gap: 6, alignItems: 'center', color: '#e2e8f0', fontSize: 12, cursor: 'pointer' }}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center', color: theme.panel.text, fontSize: 12, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={d.recruiting?.mandatory ?? false}
@@ -414,15 +430,15 @@ export function FieldPanel() {
           </div>
         )}
 
-        <div style={sectionStyle}>
-          <div style={{ color: '#7c3aed', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+        <div style={section}>
+          <div style={{ color: theme.panel.secondary, fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
             Security
           </div>
 
           <FieldRow>
-            <Label text="Auth Method" />
+            <Label text="Auth Method" theme={theme} />
             <select
-              style={inputStyle}
+              style={input}
               value={sec.auth ?? ''}
               onChange={(e) => updateNodeSecurity(d.id, { auth: e.target.value as AuthMethod || undefined })}
             >
@@ -432,19 +448,31 @@ export function FieldPanel() {
           </FieldRow>
 
           <FieldRow>
-            <Label text="Identity Domain (name only, not a secret)" />
+            <Label text="Identity Domain (name only, not a secret)" theme={theme} />
             <input
-              style={inputStyle}
+              style={input}
               placeholder="e.g. IDCS-PROD"
               value={sec.identityDomain ?? ''}
               onChange={(e) => updateNodeSecurity(d.id, { identityDomain: e.target.value || undefined })}
             />
           </FieldRow>
 
+          {d.category === 'system' && (
+            <FieldRow>
+              <Label text="Service Account (name only, not a secret)" theme={theme} />
+              <input
+                style={input}
+                placeholder="e.g. svc-orc-integration"
+                value={sec.serviceAccount ?? ''}
+                onChange={(e) => updateNodeSecurity(d.id, { serviceAccount: e.target.value || undefined })}
+              />
+            </FieldRow>
+          )}
+
           <FieldRow>
-            <Label text="Roles (comma-separated)" />
+            <Label text="Roles (comma-separated)" theme={theme} />
             <input
-              style={inputStyle}
+              style={input}
               placeholder="e.g. ORC_ADMIN, HCM_READ"
               value={(sec.roles ?? []).join(', ')}
               onChange={(e) => updateNodeSecurity(d.id, { roles: e.target.value ? e.target.value.split(',').map((r) => r.trim()).filter(Boolean) : [] })}
@@ -472,32 +500,32 @@ export function FieldPanel() {
         style={{
           width: 240,
           minWidth: 240,
-          background: '#0f172a',
-          borderLeft: '1px solid #1e293b',
+          background: theme.canvas.controlsBg,
+          borderLeft: `1px solid ${theme.canvas.controlsBorder}`,
           padding: 16,
           overflowY: 'auto',
           fontSize: 12,
-          color: '#e2e8f0',
+          color: theme.panel.text,
           fontFamily: 'system-ui, sans-serif',
         }}
       >
-        <div style={{ color: '#64748b', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+        <div style={{ color: theme.panel.textMuted, fontSize: 10, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
           Wire
         </div>
 
         <FieldRow>
-          <Label text="Label" />
+          <Label text="Label" theme={theme} />
           <input
-            style={inputStyle}
+            style={input}
             value={d.label}
             onChange={(e) => updateEdgeData(d.id, { label: e.target.value })}
           />
         </FieldRow>
 
         <FieldRow>
-          <Label text="Intent" />
+          <Label text="Intent" theme={theme} />
           <select
-            style={inputStyle}
+            style={input}
             value={d.intent ?? (d.style === 'dashed' ? 'userInteraction' : 'dataflow')}
             onChange={(e) => {
               const intent = e.target.value as WireIntent;
@@ -511,15 +539,15 @@ export function FieldPanel() {
           </select>
         </FieldRow>
 
-        <div style={sectionStyle}>
-          <div style={{ color: '#7c3aed', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
+        <div style={section}>
+          <div style={{ color: theme.panel.secondary, fontSize: 11, fontWeight: 700, textTransform: 'uppercase', marginBottom: 8 }}>
             Wire Security
           </div>
 
           <FieldRow>
-            <Label text="Transport" />
+            <Label text="Transport" theme={theme} />
             <select
-              style={inputStyle}
+              style={input}
               value={sec.transport ?? ''}
               onChange={(e) => updateEdgeSecurity(d.id, { transport: e.target.value as Transport || undefined })}
             >
@@ -529,9 +557,9 @@ export function FieldPanel() {
           </FieldRow>
 
           <FieldRow>
-            <Label text="Encryption" />
+            <Label text="Encryption" theme={theme} />
             <select
-              style={inputStyle}
+              style={input}
               value={sec.encryption ?? ''}
               onChange={(e) => updateEdgeSecurity(d.id, { encryption: e.target.value as Encryption || undefined })}
             >
@@ -541,7 +569,7 @@ export function FieldPanel() {
           </FieldRow>
 
           <FieldRow>
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center', color: '#e2e8f0', fontSize: 12, cursor: 'pointer' }}>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', color: theme.panel.text, fontSize: 12, cursor: 'pointer' }}>
               <input
                 type="checkbox"
                 checked={sec.signed ?? false}
@@ -553,9 +581,9 @@ export function FieldPanel() {
 
           {showKeyDirection && (
             <FieldRow>
-              <Label text="Key Direction" />
+              <Label text="Key Direction" theme={theme} />
               <select
-                style={inputStyle}
+                style={input}
                 value={sec.keyDirection ?? ''}
                 onChange={(e) => updateEdgeSecurity(d.id, { keyDirection: e.target.value as KeyDirection || undefined })}
               >
@@ -564,7 +592,7 @@ export function FieldPanel() {
                 <option value="outbound">Outbound</option>
               </select>
               {keyDirHint && (
-                <div style={{ color: '#94a3b8', fontSize: 10, marginTop: -6, lineHeight: 1.4 }}>
+                <div style={{ color: theme.panel.textMuted, fontSize: 10, marginTop: -6, lineHeight: 1.4 }}>
                   {keyDirHint}
                 </div>
               )}

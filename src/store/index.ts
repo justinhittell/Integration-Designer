@@ -132,13 +132,14 @@ interface StoreState {
 
   setActiveDesign: (id: string) => void;
   createDesign: () => void;
+  deleteDesign: (id: string) => void;
+  deleteDesigns: (ids: string[]) => void;
   updateDesignName: (name: string) => void;
   saveCurrentDesign: () => void;
 
   instantiatePattern: (pattern: Pattern, centerX: number, centerY: number) => void;
   saveAsPattern: (name: string, description: string, tags: string[]) => void;
   restoreDefaultPatterns: () => void;
-  arrangeAsPipeline: () => void;
 
   updateSettings: (settings: Partial<Settings>) => void;
 
@@ -390,6 +391,56 @@ export const useStore = create<StoreState>((set, get) => ({
     saveActiveDesignId(newDesign.id);
   },
 
+  deleteDesign: (id) => {
+    get().deleteDesigns([id]);
+  },
+
+  deleteDesigns: (ids) => {
+    const state = get();
+    const toDelete = new Set(ids);
+    const remaining = state.designs.filter((d) => !toDelete.has(d.id));
+
+    if (!toDelete.has(state.activeDesignId)) {
+      set({ designs: remaining });
+      saveDesigns(remaining);
+      return;
+    }
+
+    if (remaining.length > 0) {
+      const next = remaining[0];
+      set({
+        designs: remaining,
+        activeDesignId: next.id,
+        nodes: next.nodes.map(orcNodeToRF),
+        edges: next.wires.map(orcWireToRF),
+        selectedNodeId: null,
+        selectedEdgeId: null,
+      });
+      saveDesigns(remaining);
+      saveActiveDesignId(next.id);
+      return;
+    }
+
+    const newDesign: Design = {
+      id: crypto.randomUUID(),
+      name: 'Untitled Design',
+      nodes: [],
+      wires: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    set({
+      designs: [newDesign],
+      activeDesignId: newDesign.id,
+      nodes: [],
+      edges: [],
+      selectedNodeId: null,
+      selectedEdgeId: null,
+    });
+    saveDesigns([newDesign]);
+    saveActiveDesignId(newDesign.id);
+  },
+
   updateDesignName: (name) => {
     set((s) => ({
       designs: s.designs.map((d) =>
@@ -522,72 +573,6 @@ export const useStore = create<StoreState>((set, get) => ({
     const patterns = [...state.patterns, newPattern];
     set({ patterns });
     savePatterns(patterns);
-  },
-
-  // "Arrange as pipeline": lays out phase groups (recruiting.phaseOrder) as equal-width
-  // lanes left-to-right, sized to fit their child states, with states stacked vertically
-  // entry -> normal/approval -> selected -> terminals. Pure geometry over positions
-  // already in the store — safe to re-run any time to re-tidy after manual dragging.
-  arrangeAsPipeline: () => {
-    const LANE_WIDTH = 260;
-    const LANE_GAP = 40;
-    const STATE_X = 55;
-    const STATE_Y_START = 40;
-    const STATE_Y_STEP = 55;
-    const STATE_TYPE_WEIGHT: Record<string, number> = {
-      entry: 0, normal: 1, approval: 1, selected: 2, terminalRejected: 3, terminalWithdrawn: 3,
-    };
-
-    set((s) => {
-      const phases = s.nodes
-        .filter((n) => n.data.category === 'group' && n.data.groupType === 'phase')
-        .sort((a, b) => (a.data.recruiting?.phaseOrder ?? Infinity) - (b.data.recruiting?.phaseOrder ?? Infinity));
-      if (phases.length === 0) return {};
-
-      const phaseIds = new Set(phases.map((p) => p.id));
-      const childrenByPhase = new Map<string, Node<OrcNode>[]>();
-      for (const n of s.nodes) {
-        if (n.parentId && phaseIds.has(n.parentId)) {
-          const arr = childrenByPhase.get(n.parentId) ?? [];
-          arr.push(n);
-          childrenByPhase.set(n.parentId, arr);
-        }
-      }
-
-      const phaseLayout = new Map<string, { x: number; width: number; height: number }>();
-      let cursorX = 0;
-      for (const phase of phases) {
-        const children = childrenByPhase.get(phase.id) ?? [];
-        const height = Math.max(220, STATE_Y_START + children.length * STATE_Y_STEP + 30);
-        phaseLayout.set(phase.id, { x: cursorX, width: LANE_WIDTH, height });
-        cursorX += LANE_WIDTH + LANE_GAP;
-      }
-
-      const stateOrder = new Map<string, number>();
-      for (const [, children] of childrenByPhase) {
-        const sorted = [...children].sort((a, b) => {
-          const wa = STATE_TYPE_WEIGHT[a.data.recruiting?.stateType ?? 'normal'] ?? 1;
-          const wb = STATE_TYPE_WEIGHT[b.data.recruiting?.stateType ?? 'normal'] ?? 1;
-          return wa - wb;
-        });
-        sorted.forEach((n, idx) => stateOrder.set(n.id, idx));
-      }
-
-      const nodes = s.nodes.map((n) => {
-        const layout = phaseLayout.get(n.id);
-        if (layout) {
-          return { ...n, position: { x: layout.x, y: 0 }, width: layout.width, height: layout.height, style: { ...n.style, width: layout.width, height: layout.height } };
-        }
-        if (n.parentId && stateOrder.has(n.id)) {
-          const idx = stateOrder.get(n.id)!;
-          return { ...n, position: { x: STATE_X, y: STATE_Y_START + idx * STATE_Y_STEP } };
-        }
-        return n;
-      });
-
-      return { nodes };
-    });
-    debounceSave(() => get().saveCurrentDesign());
   },
 
   restoreDefaultPatterns: () => {
