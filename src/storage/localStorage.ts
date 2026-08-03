@@ -68,7 +68,7 @@ export function initStorage(): {
   let designs = getItem<Design[]>(KEYS.designs, []);
   const patterns = getItem<Pattern[]>(KEYS.patterns, []);
   const defaultSettings: Settings = {
-    theme: 'industrial',
+    theme: 'mono',
     arrowMode: 'snap',
     securityOverlayOn: false,
   };
@@ -142,7 +142,7 @@ export function exportAllJson(): string {
     schemaVersion: SCHEMA_VERSION,
     designs: getItem<Design[]>(KEYS.designs, []),
     patterns: getItem<Pattern[]>(KEYS.patterns, []),
-    settings: getItem<Settings>(KEYS.settings, { theme: 'industrial', arrowMode: 'snap', securityOverlayOn: false }),
+    settings: getItem<Settings>(KEYS.settings, { theme: 'mono', arrowMode: 'snap', securityOverlayOn: false }),
   }, null, 2);
 }
 

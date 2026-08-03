@@ -3,7 +3,8 @@ import type { Settings, GroupType, RecruitingMeta } from '../types';
 /**
  * Theme tokens for the canvas. E1 (OCI Style-Alignment PRD) + the Warm Industrial
  * restyle, extended to a multi-theme picker (`light` plus three dark options:
- * `industrial`, `slate`, `mono`).
+ * `industrial`, `slate`, `mono`). `mono` is the default for a fresh install and
+ * the fallback for an unrecognised value.
  *
  * `light` uses the Oracle Redwood palette / notation tokens extracted from the
  * official OCI drawio library (see OCI-Style-Alignment-PRD.md Appendix A) —
@@ -509,5 +510,5 @@ const THEMES: Record<ThemeId, Theme> = {
 };
 
 export function getTheme(theme: Settings['theme']): Theme {
-  return THEMES[theme] ?? INDUSTRIAL_THEME;
+  return THEMES[theme] ?? MONOCHROME_THEME;
 }
