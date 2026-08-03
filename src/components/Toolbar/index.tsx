@@ -14,7 +14,6 @@ export function Toolbar() {
   const snapToGrid = useStore((s) => s.snapToGrid);
   const patternDrawerOpen = useStore((s) => s.patternDrawerOpen);
   const storageWarning = useStore((s) => s.storageWarning);
-  const patterns = useStore((s) => s.patterns);
 
   const updateDesignName = useStore((s) => s.updateDesignName);
   const createDesign = useStore((s) => s.createDesign);
@@ -24,7 +23,6 @@ export function Toolbar() {
   const setPatternDrawerOpen = useStore((s) => s.setPatternDrawerOpen);
   const setStorageWarning = useStore((s) => s.setStorageWarning);
   const importDesign = useStore((s) => s.importDesign);
-  const instantiatePattern = useStore((s) => s.instantiatePattern);
 
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState('');
@@ -59,24 +57,13 @@ export function Toolbar() {
     }
   };
 
-  const handleInsertStandardCsp = () => {
-    const pattern = patterns.find((p) => p.id === 'R-CSP-1');
-    if (!pattern) return;
-    const viewport = rf.getViewport();
-    const vpWidth = window.innerWidth - 180 - 240;
-    const vpHeight = window.innerHeight - 48;
-    const centerX = (-viewport.x + vpWidth / 2) / viewport.zoom;
-    const centerY = (-viewport.y + vpHeight / 2) / viewport.zoom;
-    instantiatePattern(pattern, centerX, centerY);
-  };
-
   const handleJsonExport = () => {
     const json = exportAllJson();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'orc-studio-export.json';
+    a.download = 'integration-studio-export.json';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -140,7 +127,7 @@ export function Toolbar() {
       >
         {/* Logo */}
         <div style={{ color: p.accent, fontWeight: 800, fontSize: 13, letterSpacing: 1, marginRight: 8, whiteSpace: 'nowrap' }}>
-          ORC Studio
+          Integration Studio
         </div>
 
         {/* Design selector */}
@@ -203,9 +190,6 @@ export function Toolbar() {
         </button>
         <button style={btnStyle()} onClick={() => setPatternDrawerOpen(!patternDrawerOpen)}>
           📚 Patterns
-        </button>
-        <button style={btnStyle()} onClick={handleInsertStandardCsp} title="Instantiate the standard 5-phase recruiting CSP, pre-arranged">
-          🧩 Insert Standard CSP
         </button>
         <button
           style={btnStyle(snapToGrid)}

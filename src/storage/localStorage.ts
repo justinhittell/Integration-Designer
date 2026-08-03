@@ -24,7 +24,7 @@ function getStorageUsageBytes(): number {
 export function checkStorageUsage(onWarn?: () => void): void {
   const bytes = getStorageUsageBytes();
   if (bytes > WARN_THRESHOLD_BYTES) {
-    console.warn(`[ORC Studio] localStorage usage ~${(bytes / 1024 / 1024).toFixed(1)} MB — approaching browser limit. Consider exporting JSON.`);
+    console.warn(`[Integration Studio] localStorage usage ~${(bytes / 1024 / 1024).toFixed(1)} MB — approaching browser limit. Consider exporting JSON.`);
     onWarn?.();
   }
 }

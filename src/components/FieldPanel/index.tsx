@@ -149,6 +149,12 @@ function NodeFields({ kind, fields, onField, theme }: { kind: string; fields: Re
     case 'ATOMFeed':
       return (
         <>
+          <FieldRow>
+            <div style={{ color: theme.panel.warn, fontSize: 11, lineHeight: 1.4 }}>
+              Core HR only — recruiting objects are not feed-enabled. For an ORC-side
+              change, use a Business Event or scheduled REST change-detection.
+            </div>
+          </FieldRow>
           <FieldRow><Label text="Poll Frequency" theme={theme} /><input style={input} value={f('pollFrequency')} onChange={e => onField('pollFrequency', e.target.value)} /></FieldRow>
           <FieldRow><Label text="Watermark Field" theme={theme} /><input style={input} value={f('watermarkField')} onChange={e => onField('watermarkField', e.target.value)} /></FieldRow>
           <FieldRow><Label text="Feed URL (optional)" theme={theme} /><input style={input} value={f('feedURL')} onChange={e => onField('feedURL', e.target.value)} /></FieldRow>

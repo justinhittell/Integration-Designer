@@ -193,7 +193,7 @@ export const SEEDED_PATTERNS: Pattern[] = [
     gotchas: [
       'Forgetting the watermark is the classic ATOM bug — don\'t advance it on error',
       'Handle paging',
-      'Not all business objects are feed-enabled — mostly Core HR',
+      'Recruiting objects are NOT feed-enabled — ATOM covers Core HR (hire, termination, transfer, promotion) only. For an ORC-side change use a business event (P-EVT-1) or scheduled REST change-detection instead',
     ],
     design: {
       nodes: [
@@ -243,6 +243,7 @@ export const SEEDED_PATTERNS: Pattern[] = [
     gotchas: [
       'One shared, ready-to-consume view; per-subscriber throttling; end-to-end debugging',
       'ATP publish-status column gives full tracking',
+      'Recruiting objects are NOT feed-enabled — the source here is Core HR. Don\'t reach for this shape to fan out an ORC-side change',
     ],
     design: {
       nodes: [
