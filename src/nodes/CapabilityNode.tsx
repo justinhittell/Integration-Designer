@@ -1,7 +1,8 @@
 import { memo } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Handle, Position, NodeResizer, type NodeProps } from '@xyflow/react';
 import type { OrcNode } from '../types';
 import { useStore } from '../store';
+import { useHasExplicitSize } from './useExplicitSize';
 import { getTheme, MONO_FONT } from '../theme';
 
 const KIND_ICONS: Record<string, string> = {
@@ -15,7 +16,7 @@ const KIND_ICONS: Record<string, string> = {
   SOAPService: '🔧',
 };
 
-export const CapabilityNode = memo(({ data, selected }: NodeProps & { data: OrcNode }) => {
+export const CapabilityNode = memo(({ id, data, selected }: NodeProps & { data: OrcNode }) => {
   const settings = useStore((s) => s.settings);
   const securityOverlayOn = settings.securityOverlayOn;
   const t = getTheme(settings.theme).capability;
@@ -26,8 +27,22 @@ export const CapabilityNode = memo(({ data, selected }: NodeProps & { data: OrcN
   const hasAuth = sec.auth && sec.auth !== 'None';
   const roleCount = sec.roles?.length ?? 0;
 
+  // Auto-size to content until the user drags a resize handle; after that the node
+  // carries an explicit width/height and fills the box React Flow assigns it.
+  const isSized = useHasExplicitSize(id);
+
   return (
-    <div className="orc-node-wrap" style={{ position: 'relative', display: 'inline-block' }}>
+    <div
+      className="orc-node-wrap"
+      style={{ position: 'relative', display: isSized ? 'block' : 'inline-block', width: isSized ? '100%' : undefined, height: isSized ? '100%' : undefined }}
+    >
+      <NodeResizer
+        isVisible={selected}
+        minWidth={130}
+        minHeight={60}
+        lineStyle={{ borderColor: t.borderSelected }}
+        handleStyle={{ background: t.borderSelected, width: 8, height: 8, borderRadius: 2 }}
+      />
       <Handle type="source" position={Position.Left} id="left" style={{ background: t.handle }} />
       <Handle type="source" position={Position.Right} id="right" style={{ background: t.handle }} />
       <Handle type="source" position={Position.Top} id="top" style={{ background: t.handle }} />
@@ -40,8 +55,11 @@ export const CapabilityNode = memo(({ data, selected }: NodeProps & { data: OrcN
           border: `1.5px solid ${selected ? t.borderSelected : t.border}`,
           borderRadius: 10,
           padding: '8px 14px',
-          minWidth: 140,
-          maxWidth: 180,
+          minWidth: isSized ? undefined : 140,
+          maxWidth: isSized ? undefined : 180,
+          width: isSized ? '100%' : undefined,
+          height: isSized ? '100%' : undefined,
+          boxSizing: 'border-box',
           color: t.text,
           fontSize: 12,
           fontFamily,

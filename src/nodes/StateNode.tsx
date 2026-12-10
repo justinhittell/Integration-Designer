@@ -1,7 +1,8 @@
 import { memo } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Handle, Position, NodeResizer, type NodeProps } from '@xyflow/react';
 import type { OrcNode, RecruitingMeta, RecruitingActionType } from '../types';
 import { useStore } from '../store';
+import { useHasExplicitSize } from './useExplicitSize';
 import { getTheme, MONO_FONT, type Theme } from '../theme';
 
 type StateAccent = { border: string; text: string };
@@ -31,10 +32,14 @@ function stateAccent(stateType: RecruitingMeta['stateType'], theme: Theme, phase
   return { border: color, text: color };
 }
 
-export const StateNode = memo(({ data, selected }: NodeProps & { data: OrcNode }) => {
+export const StateNode = memo(({ id, data, selected }: NodeProps & { data: OrcNode }) => {
   const settings = useStore((s) => s.settings);
   const nodes = useStore((s) => s.nodes);
   const theme = getTheme(settings.theme);
+
+  // Auto-size to content until the user drags a resize handle; after that the pill
+  // carries an explicit width/height and fills the box React Flow assigns it.
+  const isSized = useHasExplicitSize(id);
 
   // Fill takes its color from the owning phase (parentId lookup) — falls back to
   // the generic 'other' group token for an orphan state not yet dropped into a phase.
@@ -48,7 +53,17 @@ export const StateNode = memo(({ data, selected }: NodeProps & { data: OrcNode }
   const actions = data.recruiting?.actions ?? [];
 
   return (
-    <div className="orc-node-wrap" style={{ position: 'relative', display: 'inline-block' }}>
+    <div
+      className="orc-node-wrap"
+      style={{ position: 'relative', display: isSized ? 'block' : 'inline-block', width: isSized ? '100%' : undefined, height: isSized ? '100%' : undefined }}
+    >
+      <NodeResizer
+        isVisible={selected}
+        minWidth={90}
+        minHeight={44}
+        lineStyle={{ borderColor: accent.border }}
+        handleStyle={{ background: accent.border, width: 8, height: 8, borderRadius: 2 }}
+      />
       <Handle type="source" position={Position.Left} id="left" style={{ background: accent.border }} />
       <Handle type="source" position={Position.Right} id="right" style={{ background: accent.border }} />
       <Handle type="source" position={Position.Top} id="top" style={{ background: accent.border }} />
@@ -63,8 +78,11 @@ export const StateNode = memo(({ data, selected }: NodeProps & { data: OrcNode }
           borderStyle: isEntry ? 'double' : 'solid',
           borderRadius: 999,
           padding: '6px 14px',
-          minWidth: 110,
-          maxWidth: 170,
+          minWidth: isSized ? undefined : 110,
+          maxWidth: isSized ? undefined : 170,
+          width: isSized ? '100%' : undefined,
+          height: isSized ? '100%' : undefined,
+          boxSizing: 'border-box',
           color: accent.text,
           fontSize: 12,
           fontWeight: 600,

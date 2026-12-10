@@ -49,6 +49,12 @@ export function orcNodeToRF(n: OrcNode): Node<OrcNode> {
     node.width = width;
     node.height = height;
     node.style = { width, height };
+  } else if (n.width != null && n.height != null) {
+    // Capability/system/state nodes auto-size to content by default; once the user
+    // has resized one, its explicit width/height are stored and re-applied here.
+    node.width = n.width;
+    node.height = n.height;
+    node.style = { width: n.width, height: n.height };
   }
   return node;
 }
